@@ -1,0 +1,2 @@
+# plancalculus
+Plankalkül compiler/interpreter

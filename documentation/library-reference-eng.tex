@@ -1,0 +1,890 @@
+\subsubsection{\code{lib/lists}}
+\paragraph{\code{Min\allowbreak{}List}}
+Smallest element; empty input is an error.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{X}.
+\end{itemize}
+Example input: \code{[3, 1, 2]}. $\Rightarrow$ \code{1}.
+
+\paragraph{\code{Max\allowbreak{}List}}
+Largest element; empty input is an error.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{X}.
+\end{itemize}
+Example input: \code{[\textquotesingle{}pear\textquotesingle{}, \textquotesingle{}apple\textquotesingle{}]}. $\Rightarrow$ \code{\textquotesingle{}pear\textquotesingle{}}.
+
+\paragraph{\code{Sum\allowbreak{}List}}
+Numeric sum; empty input returns 0.0.
+\begin{itemize}
+\item \code{V0}: numbers (\code{LIST\textless{}f\textgreater{}}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{[1.5, 2.5]}. $\Rightarrow$ \code{4}.
+
+\paragraph{\code{Length\allowbreak{}List}}
+Number of elements, including duplicates.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{[\textquotesingle{}a\textquotesingle{}, \textquotesingle{}b\textquotesingle{}, \textquotesingle{}a\textquotesingle{}]}. $\Rightarrow$ \code{3}.
+
+\paragraph{\code{Revert\allowbreak{}List}}
+New list in reverse order.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[1, 2, 3]}. $\Rightarrow$ \code{[3, 2, 1]}.
+
+\paragraph{\code{Slice\allowbreak{}List}}
+Inclusive zero-based slice; reversed bounds return an empty list; accessed positions must exist.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{V1}: start index (\code{i}).
+\item \code{V2}: end index (\code{i}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[\textquotesingle{}a\textquotesingle{}, \textquotesingle{}b\textquotesingle{}, \textquotesingle{}c\textquotesingle{}, \textquotesingle{}d\textquotesingle{}], 1, 2}. $\Rightarrow$ \code{[\textquotesingle{}b\textquotesingle{}, \textquotesingle{}c\textquotesingle{}]}.
+
+\paragraph{\code{Search\allowbreak{}List}}
+First zero-based position, or -1 if absent; exact equality.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{V1}: target (\code{X}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{[\textquotesingle{}a\textquotesingle{}, \textquotesingle{}b\textquotesingle{}, \textquotesingle{}a\textquotesingle{}], \textquotesingle{}a\textquotesingle{}}. $\Rightarrow$ \code{0}.
+
+\paragraph{\code{Deduplicate\allowbreak{}List}}
+Keep the first occurrence of each value in original order; exact equality.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[3, 1, 3, 2, 1]}. $\Rightarrow$ \code{[3, 1, 2]}.
+
+\paragraph{\code{Sort\allowbreak{}List}}
+Ascending numeric or string list; calls InsertionSort and preserves duplicates.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[\textquotesingle{}pear\textquotesingle{}, \textquotesingle{}apple\textquotesingle{}, \textquotesingle{}pear\textquotesingle{}]}. $\Rightarrow$ \code{[\textquotesingle{}apple\textquotesingle{}, \textquotesingle{}pear\textquotesingle{}, \textquotesingle{}pear\textquotesingle{}]}.
+
+\subsubsection{\code{lib/sorting}}
+\paragraph{\code{Bubble\allowbreak{}Sort}}
+Stable ascending sort; preserves all elements and leaves the input unchanged.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[3, 1, 2, 1]}. $\Rightarrow$ \code{[1, 1, 2, 3]}.
+
+\paragraph{\code{Selection\allowbreak{}Sort}}
+Ascending selection sort; preserves all elements and leaves the input unchanged.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[4, 1, 3, 1, 2]}. $\Rightarrow$ \code{[1, 1, 2, 3, 4]}.
+
+\paragraph{\code{Insertion\allowbreak{}Sort}}
+Stable ascending insertion sort; preserves all elements and leaves the input unchanged.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[4, 1, 3, 1, 2]}. $\Rightarrow$ \code{[1, 1, 2, 3, 4]}.
+
+\paragraph{\code{Heap\allowbreak{}Sort}}
+Ascending heap sort with iterative sift-down; preserves all elements and leaves the input unchanged.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[4, 1, 3, 1, 2]}. $\Rightarrow$ \code{[1, 1, 2, 3, 4]}.
+
+\paragraph{\code{Merge\allowbreak{}Sort}}
+Stable ascending bottom-up merge sort; preserves all elements and leaves the input unchanged.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[4, 1, 3, 1, 2]}. $\Rightarrow$ \code{[1, 1, 2, 3, 4]}.
+
+\paragraph{\code{Quick\allowbreak{}Sort}}
+Ascending iterative quicksort with an explicit stack; preserves all elements and leaves the input unchanged.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[4, 1, 3, 1, 2]}. $\Rightarrow$ \code{[1, 1, 2, 3, 4]}.
+
+\paragraph{\code{Counting\allowbreak{}Sort}}
+Ascending counting sort for signed integers spanning at most 1,000,000 values; leaves the input unchanged.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}i\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}i\textgreater{}}.
+\end{itemize}
+Example input: \code{[3, -2, 0, -2]}. $\Rightarrow$ \code{[-2, -2, 0, 3]}.
+
+\paragraph{\code{Radix\allowbreak{}Sort}}
+Stable ascending binary radix sort for nonnegative integers using exact digit extraction; leaves the input unchanged.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}i\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}i\textgreater{}}.
+\end{itemize}
+Example input: \code{[16, 3, 0, 7, 3]}. $\Rightarrow$ \code{[0, 3, 3, 7, 16]}.
+
+\paragraph{\code{Stalin\allowbreak{}Sort}}
+Keep the first item and subsequent items at least as large as the last kept item. Discards others; not a permutation sort.
+\begin{itemize}
+\item \code{V0}: items (\code{LIST\textless{}X\textgreater{}}).
+\item \code{R0}: \code{LIST\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{[1, 3, 2, 4]}. $\Rightarrow$ \code{[1, 3, 4]}.
+
+\subsubsection{\code{lib/strings}}
+\paragraph{\code{Find\allowbreak{}String}}
+First zero-based literal match, or -1; an empty needle returns 0.
+\begin{itemize}
+\item \code{V0}: text (\code{s}).
+\item \code{V1}: needle (\code{s}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{\textquotesingle{}banana\textquotesingle{}, \textquotesingle{}ana\textquotesingle{}}. $\Rightarrow$ \code{1}.
+
+\paragraph{\code{Split\allowbreak{}String}}
+Split at literal non-overlapping separators, keeping empty fields.
+\begin{itemize}
+\item \code{V0}: text (\code{s}).
+\item \code{V1}: nonempty separator (\code{Nonempty\allowbreak{}String}).
+\item \code{R0}: \code{LIST\textless{}s\textgreater{}}.
+\end{itemize}
+Example input: \code{\textquotesingle{}a,,b,\textquotesingle{}, \textquotesingle{},\textquotesingle{}}. $\Rightarrow$ \code{[\textquotesingle{}a\textquotesingle{}, \textquotesingle{}\textquotesingle{}, \textquotesingle{}b\textquotesingle{}, \textquotesingle{}\textquotesingle{}]}.
+
+\paragraph{\code{Join\allowbreak{}Strings}}
+Join with a separator between items; an empty list returns an empty string.
+\begin{itemize}
+\item \code{V0}: strings (\code{LIST\textless{}s\textgreater{}}).
+\item \code{V1}: separator (\code{s}).
+\item \code{R0}: \code{s}.
+\end{itemize}
+Example input: \code{[\textquotesingle{}a\textquotesingle{}, \textquotesingle{}b\textquotesingle{}, \textquotesingle{}c\textquotesingle{}], \textquotesingle{}-\textquotesingle{}}. $\Rightarrow$ \code{\textquotesingle{}a-b-c\textquotesingle{}}.
+
+\paragraph{\code{Replace\allowbreak{}String}}
+Replace all non-overlapping literal matches; replacement text is not searched again.
+\begin{itemize}
+\item \code{V0}: text (\code{s}).
+\item \code{V1}: nonempty needle (\code{Nonempty\allowbreak{}String}).
+\item \code{V2}: replacement (\code{s}).
+\item \code{R0}: \code{s}.
+\end{itemize}
+Example input: \code{\textquotesingle{}banana\textquotesingle{}, \textquotesingle{}ana\textquotesingle{}, \textquotesingle{}X\textquotesingle{}}. $\Rightarrow$ \code{\textquotesingle{}b\allowbreak{}Xna\textquotesingle{}}.
+
+\paragraph{\code{Trim\allowbreak{}String}}
+Remove ASCII whitespace from both ends, preserving interior characters.
+\begin{itemize}
+\item \code{V0}: text (\code{s}).
+\item \code{R0}: \code{s}.
+\end{itemize}
+Example input: \code{\textquotesingle{}  hello  \textquotesingle{}}. $\Rightarrow$ \code{\textquotesingle{}hello\textquotesingle{}}.
+
+\subsubsection{\code{lib/sets}}
+\paragraph{\code{Union\allowbreak{}Set}}
+Elements in either set.
+\begin{itemize}
+\item \code{V0}: left set (\code{SET\textless{}X\textgreater{}}).
+\item \code{V1}: right set (\code{SET\textless{}X\textgreater{}}).
+\item \code{R0}: \code{SET\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{\{1, 2\}, \{2, 3\}}. $\Rightarrow$ \code{\{1, 2, 3\}}.
+
+\paragraph{\code{Intersection\allowbreak{}Set}}
+Elements in both sets.
+\begin{itemize}
+\item \code{V0}: left set (\code{SET\textless{}X\textgreater{}}).
+\item \code{V1}: right set (\code{SET\textless{}X\textgreater{}}).
+\item \code{R0}: \code{SET\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{\{1, 2\}, \{2, 3\}}. $\Rightarrow$ \code{\{2\}}.
+
+\paragraph{\code{Difference\allowbreak{}Set}}
+Elements in the first set but not the second.
+\begin{itemize}
+\item \code{V0}: left set (\code{SET\textless{}X\textgreater{}}).
+\item \code{V1}: right set (\code{SET\textless{}X\textgreater{}}).
+\item \code{R0}: \code{SET\textless{}X\textgreater{}}.
+\end{itemize}
+Example input: \code{\{1, 2\}, \{2, 3\}}. $\Rightarrow$ \code{\{1\}}.
+
+\paragraph{\code{Is\allowbreak{}Subset}}
+Whether every element of the first set occurs in the second; equality is allowed.
+\begin{itemize}
+\item \code{V0}: left set (\code{SET\textless{}X\textgreater{}}).
+\item \code{V1}: right set (\code{SET\textless{}X\textgreater{}}).
+\item \code{R0}: \code{b}.
+\end{itemize}
+Example input: \code{\{1, 2\}, \{2, 3\}}. $\Rightarrow$ \code{False}.
+
+\subsubsection{\code{lib/geometry}}
+\paragraph{\code{Area\allowbreak{}Circle}}
+Circle area.
+\begin{itemize}
+\item \code{V0}: radius (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{2}. $\Rightarrow$ \code{12.5663706144}.
+
+\paragraph{\code{Volume\allowbreak{}Sphere}}
+Sphere volume.
+\begin{itemize}
+\item \code{V0}: radius (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3}. $\Rightarrow$ \code{113.097335529}.
+
+\paragraph{\code{Surface\allowbreak{}Area\allowbreak{}Sphere}}
+Sphere surface area.
+\begin{itemize}
+\item \code{V0}: radius (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3}. $\Rightarrow$ \code{113.097335529}.
+
+\paragraph{\code{Area\allowbreak{}Square}}
+Square area.
+\begin{itemize}
+\item \code{V0}: side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3}. $\Rightarrow$ \code{9}.
+
+\paragraph{\code{Volume\allowbreak{}Cube}}
+Cube volume.
+\begin{itemize}
+\item \code{V0}: side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3}. $\Rightarrow$ \code{27}.
+
+\paragraph{\code{Surface\allowbreak{}Area\allowbreak{}Cube}}
+Total area of the six faces.
+\begin{itemize}
+\item \code{V0}: side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3}. $\Rightarrow$ \code{54}.
+
+\paragraph{\code{Area\allowbreak{}Triangle}}
+Triangle area.
+\begin{itemize}
+\item \code{V0}: base (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: perpendicular height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3, 4}. $\Rightarrow$ \code{6}.
+
+\paragraph{\code{Volume\allowbreak{}Triangular\allowbreak{}Pyramid}}
+Triangular pyramid volume; both heights are perpendicular.
+\begin{itemize}
+\item \code{V0}: pyramid height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: triangle base (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V2}: triangle height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{6, 3, 4}. $\Rightarrow$ \code{12}.
+
+\paragraph{\code{Volume\allowbreak{}Square\allowbreak{}Pyramid}}
+Square pyramid volume.
+\begin{itemize}
+\item \code{V0}: perpendicular pyramid height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: base side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{6, 3}. $\Rightarrow$ \code{18}.
+
+\paragraph{\code{Area\allowbreak{}Rectangle}}
+Rectangle area.
+\begin{itemize}
+\item \code{V0}: length (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: width (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3, 4}. $\Rightarrow$ \code{12}.
+
+\paragraph{\code{Volume\allowbreak{}Parallelepiped}}
+Volume with a rectangular base; arbitrary slanted edge lengths are insufficient.
+\begin{itemize}
+\item \code{V0}: base length (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: base width (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V2}: perpendicular height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{2, 3, 5}. $\Rightarrow$ \code{30}.
+
+\paragraph{\code{Area\allowbreak{}Parallelogram}}
+Parallelogram area; height is not the slanted side.
+\begin{itemize}
+\item \code{V0}: base (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: perpendicular height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3, 4}. $\Rightarrow$ \code{12}.
+
+\paragraph{\code{Area\allowbreak{}Trapezoid}}
+Trapezoid area.
+\begin{itemize}
+\item \code{V0}: first parallel side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: second parallel side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V2}: perpendicular height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3, 5, 4}. $\Rightarrow$ \code{16}.
+
+\paragraph{\code{Area\allowbreak{}Rhombus}}
+Rhombus area.
+\begin{itemize}
+\item \code{V0}: first full diagonal (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: second full diagonal (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{6, 8}. $\Rightarrow$ \code{24}.
+
+\paragraph{\code{Area\allowbreak{}Ellipse}}
+Ellipse area; inputs are half-axis lengths.
+\begin{itemize}
+\item \code{V0}: first semi-axis (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: second semi-axis (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{2, 3}. $\Rightarrow$ \code{18.8495559215}.
+
+\paragraph{\code{Volume\allowbreak{}Cylinder}}
+Circular cylinder volume.
+\begin{itemize}
+\item \code{V0}: radius (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: perpendicular height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{2, 3}. $\Rightarrow$ \code{37.6991118431}.
+
+\paragraph{\code{Surface\allowbreak{}Area\allowbreak{}Cylinder}}
+Total area of a closed right circular cylinder, including both ends.
+\begin{itemize}
+\item \code{V0}: radius (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{2, 3}. $\Rightarrow$ \code{62.8318530718}.
+
+\paragraph{\code{Volume\allowbreak{}Cone}}
+Circular cone volume; height is not the slant height.
+\begin{itemize}
+\item \code{V0}: radius (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: perpendicular height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{2, 3}. $\Rightarrow$ \code{12.5663706144}.
+
+\paragraph{\code{Volume\allowbreak{}Triangular\allowbreak{}Prism}}
+Triangular prism volume; both heights are perpendicular.
+\begin{itemize}
+\item \code{V0}: triangle base (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: triangle height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V2}: prism height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3, 4, 5}. $\Rightarrow$ \code{30}.
+
+\paragraph{\code{Surface\allowbreak{}Area\allowbreak{}Cuboid}}
+Total surface area of a rectangular box; all edges meet at right angles.
+\begin{itemize}
+\item \code{V0}: length (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: width (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V2}: height (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{2, 3, 5}. $\Rightarrow$ \code{62}.
+
+\paragraph{\code{Perimeter\allowbreak{}Circle}}
+Circle circumference.
+\begin{itemize}
+\item \code{V0}: radius (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{2}. $\Rightarrow$ \code{12.5663706144}.
+
+\paragraph{\code{Perimeter\allowbreak{}Square}}
+Square perimeter; also applies to a rhombus.
+\begin{itemize}
+\item \code{V0}: side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3}. $\Rightarrow$ \code{12}.
+
+\paragraph{\code{Perimeter\allowbreak{}Rectangle}}
+Rectangle or parallelogram perimeter; use side lengths, not height.
+\begin{itemize}
+\item \code{V0}: first adjacent side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: second adjacent side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3, 4}. $\Rightarrow$ \code{14}.
+
+\paragraph{\code{Perimeter\allowbreak{}Triangle}}
+Triangle perimeter; rejects impossible side lengths, allows degenerate triangles.
+\begin{itemize}
+\item \code{V0}: first side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V1}: second side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{V2}: third side (\code{Non\allowbreak{}Negative\allowbreak{}Length}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3, 4, 5}. $\Rightarrow$ \code{12}.
+
+\subsubsection{\code{lib/math}}
+\paragraph{\code{Fact}}
+Factorial; 0! = 1.
+\begin{itemize}
+\item \code{V0}: nonnegative integer n (\code{Nonnegative\allowbreak{}Integer}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{5}. $\Rightarrow$ \code{120}.
+
+\paragraph{\code{Exp}}
+Approximate exponential; very negative inputs round to zero.
+\begin{itemize}
+\item \code{V0}: value at most 709.782712893384 (\code{Exp\allowbreak{}Argument}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{1}. $\Rightarrow$ \code{2.71828182846}.
+
+\paragraph{\code{Ln}}
+Approximate natural logarithm.
+\begin{itemize}
+\item \code{V0}: positive value (\code{Positive\allowbreak{}Finite}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{2}. $\Rightarrow$ \code{0.69314718056}.
+
+\paragraph{\code{Log}}
+Approximate base-10 logarithm.
+\begin{itemize}
+\item \code{V0}: positive value (\code{Positive\allowbreak{}Finite}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{100}. $\Rightarrow$ \code{2}.
+
+\paragraph{\code{Sq\allowbreak{}Root}}
+Approximate square root.
+\begin{itemize}
+\item \code{V0}: nonnegative value (\code{Nonnegative\allowbreak{}Finite}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{9}. $\Rightarrow$ \code{3}.
+
+\paragraph{\code{Abs}}
+Absolute value.
+\begin{itemize}
+\item \code{V0}: value (\code{f}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{-3.5}. $\Rightarrow$ \code{3.5}.
+
+\paragraph{\code{Pow}}
+Integer power, including negative exponents; 0**0 is 1; zero with a negative exponent is an error.
+\begin{itemize}
+\item \code{V0}: base (\code{f}).
+\item \code{V1}: integer exponent (\code{i}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{2, -3}. $\Rightarrow$ \code{0.125}.
+
+\paragraph{\code{Approx\allowbreak{}Equal}}
+Test abs(a-b) \textless{}= max(relative*max(abs(a),abs(b)),absolute). Both tolerances are explicit.
+\begin{itemize}
+\item \code{V0}: first value (\code{f}).
+\item \code{V1}: second value (\code{f}).
+\item \code{V2}: nonnegative relative tolerance (\code{Nonnegative\allowbreak{}Finite}).
+\item \code{V3}: nonnegative absolute tolerance (\code{Nonnegative\allowbreak{}Finite}).
+\item \code{R0}: \code{b}.
+\end{itemize}
+Example input: \code{1, 1.000000001, 1e-08, 0}. $\Rightarrow$ \code{True}.
+
+\paragraph{\code{Min}}
+Smaller finite real value.
+\begin{itemize}
+\item \code{V0}: a (\code{f}).
+\item \code{V1}: b (\code{f}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3, -2}. $\Rightarrow$ \code{-2}.
+
+\paragraph{\code{Max}}
+Larger finite real value.
+\begin{itemize}
+\item \code{V0}: a (\code{f}).
+\item \code{V1}: b (\code{f}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3, -2}. $\Rightarrow$ \code{3}.
+
+\paragraph{\code{Clamp}}
+Clamp to inclusive bounds; reversed bounds are rejected.
+\begin{itemize}
+\item \code{V0}: value (\code{f}).
+\item \code{V1}: lower bound (\code{f}).
+\item \code{V2}: upper bound (\code{f}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{12, 0, 10}. $\Rightarrow$ \code{10}.
+
+\paragraph{\code{Trunc}}
+Round toward zero to an integer.
+\begin{itemize}
+\item \code{V0}: value (\code{f}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{-2.5}. $\Rightarrow$ \code{-2}.
+
+\paragraph{\code{Floor}}
+Round toward negative infinity to an integer.
+\begin{itemize}
+\item \code{V0}: value (\code{f}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{-2.5}. $\Rightarrow$ \code{-3}.
+
+\paragraph{\code{Ceil}}
+Round toward positive infinity to an integer.
+\begin{itemize}
+\item \code{V0}: value (\code{f}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{-2.5}. $\Rightarrow$ \code{-2}.
+
+\paragraph{\code{Round}}
+Nearest integer; halfway values round away from zero.
+\begin{itemize}
+\item \code{V0}: value (\code{f}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{-2.5}. $\Rightarrow$ \code{-3}.
+
+\paragraph{\code{Mod}}
+Exact integer remainder, with the divisor sign unless zero.
+\begin{itemize}
+\item \code{V0}: dividend (\code{i}).
+\item \code{V1}: nonzero divisor (\code{Nonzero\allowbreak{}Integer}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{-7, 3}. $\Rightarrow$ \code{2}.
+
+\paragraph{\code{Gcd}}
+Nonnegative greatest common divisor; both zeros give zero.
+\begin{itemize}
+\item \code{V0}: a (\code{i}).
+\item \code{V1}: b (\code{i}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{-18, 24}. $\Rightarrow$ \code{6}.
+
+\paragraph{\code{Lcm}}
+Nonnegative least common multiple; either zero gives zero.
+\begin{itemize}
+\item \code{V0}: a (\code{i}).
+\item \code{V1}: b (\code{i}).
+\item \code{R0}: \code{i}.
+\end{itemize}
+Example input: \code{-18, 24}. $\Rightarrow$ \code{72}.
+
+\paragraph{\code{Sin}}
+Approximate sine in radians; input magnitude at most 1,000,000.
+\begin{itemize}
+\item \code{V0}: angle in radians (\code{Trig\allowbreak{}Argument}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{0.5}. $\Rightarrow$ \code{0.479425538604}.
+
+\paragraph{\code{Cos}}
+Approximate cosine in radians; input magnitude at most 1,000,000.
+\begin{itemize}
+\item \code{V0}: angle in radians (\code{Trig\allowbreak{}Argument}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{0.5}. $\Rightarrow$ \code{0.87758256189}.
+
+\paragraph{\code{Tan}}
+Approximate tangent in radians; input magnitude at most 1,000,000; sensitive near poles.
+\begin{itemize}
+\item \code{V0}: angle in radians (\code{Trig\allowbreak{}Argument}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{0.5}. $\Rightarrow$ \code{0.546302489844}.
+
+\paragraph{\code{Hypot}}
+Scaled hypotenuse; avoids squaring the original magnitudes.
+\begin{itemize}
+\item \code{V0}: x (\code{f}).
+\item \code{V1}: y (\code{f}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{3, 4}. $\Rightarrow$ \code{5}.
+
+\paragraph{\code{Log\allowbreak{}Base}}
+Logarithm in the specified base.
+\begin{itemize}
+\item \code{V0}: value (\code{Positive\allowbreak{}Finite}).
+\item \code{V1}: positive base other than one (\code{Logarithm\allowbreak{}Base}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{8, 2}. $\Rightarrow$ \code{3}.
+
+\subsubsection{\code{lib/statistics}}
+\paragraph{\code{Mean}}
+Arithmetic mean; requires a nonempty finite real list.
+\begin{itemize}
+\item \code{V0}: numbers (\code{Nonempty\allowbreak{}Numbers}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{[1, 2, 3, 4]}. $\Rightarrow$ \code{2.5}.
+
+\paragraph{\code{Median}}
+Median; even-length lists average the two middle values.
+\begin{itemize}
+\item \code{V0}: numbers (\code{Nonempty\allowbreak{}Numbers}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{[4, 1, 3, 2]}. $\Rightarrow$ \code{2.5}.
+
+\paragraph{\code{Mode}}
+Most frequent exact value; ties keep the first encountered.
+\begin{itemize}
+\item \code{V0}: numbers (\code{Nonempty\allowbreak{}Numbers}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{[3, 1, 3, 1]}. $\Rightarrow$ \code{3}.
+
+\paragraph{\code{Std\allowbreak{}Dev}}
+Population standard deviation; singleton gives zero.
+\begin{itemize}
+\item \code{V0}: numbers (\code{Nonempty\allowbreak{}Numbers}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{[1, 2, 3, 4]}. $\Rightarrow$ \code{1.11803398875}.
+
+\paragraph{\code{Variance}}
+Population variance, dividing by n rather than n-1.
+\begin{itemize}
+\item \code{V0}: numbers (\code{Nonempty\allowbreak{}Numbers}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{[1, 2, 3, 4]}. $\Rightarrow$ \code{1.25}.
+
+\subsubsection{\code{lib/linear-algebra}}
+\paragraph{\code{Vector\allowbreak{}Add}}
+Elementwise sum of equally sized vectors.
+\begin{itemize}
+\item \code{V0}: left vector (\code{m*f}).
+\item \code{V1}: right vector (\code{m*f}).
+\item \code{R0}: \code{m*f}.
+\end{itemize}
+Example input: \code{[1, 2], [3, 4]}. $\Rightarrow$ \code{[4, 6]}.
+
+\paragraph{\code{Dot\allowbreak{}Product}}
+Dot product; empty vectors give zero.
+\begin{itemize}
+\item \code{V0}: left vector (\code{m*f}).
+\item \code{V1}: right vector (\code{m*f}).
+\item \code{R0}: \code{f}.
+\end{itemize}
+Example input: \code{[1, 2, 3], [4, 5, 6]}. $\Rightarrow$ \code{32}.
+
+\paragraph{\code{Matrix\allowbreak{}Add}}
+Elementwise sum of identically shaped matrices.
+\begin{itemize}
+\item \code{V0}: left matrix (\code{m*n*f}).
+\item \code{V1}: right matrix (\code{m*n*f}).
+\item \code{R0}: \code{m*n*f}.
+\end{itemize}
+Example input: \code{[[1, 2], [3, 4]], [[5, 6], [7, 8]]}. $\Rightarrow$ \code{[[6, 8], [10, 12]]}.
+
+\paragraph{\code{Transpose}}
+Exchange rows and columns.
+\begin{itemize}
+\item \code{V0}: matrix (\code{m*n*f}).
+\item \code{R0}: \code{n*m*f}.
+\end{itemize}
+Example input: \code{[[1, 2, 3], [4, 5, 6]]}. $\Rightarrow$ \code{[[1, 4], [2, 5], [3, 6]]}.
+
+\paragraph{\code{Matrix\allowbreak{}Multiply}}
+Matrix product; inner dimensions must match.
+\begin{itemize}
+\item \code{V0}: left matrix (\code{m*n*f}).
+\item \code{V1}: right matrix (\code{n*p*f}).
+\item \code{R0}: \code{m*p*f}.
+\end{itemize}
+Example input: \code{[[1, 2, 3], [4, 5, 6]], [[7, 8], [9, 10], [11, 12]]}. $\Rightarrow$ \code{[[58, 64], [139, 154]]}.
+
+\subsubsection{\code{lib/constants}}
+Every constant plan (CONS) takes no inputs and returns \code{R0: f}.
+Reading Name without parentheses returns the table value. Units are descriptive.
+\begin{longtable}{p{0.49\textwidth}p{0.25\textwidth}p{0.16\textwidth}}
+\toprule
+Constant plan & Output & Units \\
+\midrule\endhead
+\code{Pi} & \code{3.14159265359} & 1 \\
+\code{Tau} & \code{6.28318530718} & 1 \\
+\code{Sqrt2} & \code{1.41421356237} & 1 \\
+\code{Sqrt3} & \code{1.73205080757} & 1 \\
+\code{Sqrt5} & \code{2.2360679775} & 1 \\
+\code{Golden\allowbreak{}Ratio} & \code{1.61803398875} & 1 \\
+\code{Silver\allowbreak{}Ratio} & \code{2.41421356237} & 1 \\
+\code{Cbrt2} & \code{1.25992104989} & 1 \\
+\code{Cbrt3} & \code{1.44224957031} & 1 \\
+\code{Twelfth\allowbreak{}Root2} & \code{1.05946309436} & 1 \\
+\code{Supergolden\allowbreak{}Ratio} & \code{1.46557123188} & 1 \\
+\code{Connective\allowbreak{}Constant\allowbreak{}Hexagonal\allowbreak{}Lattice} & \code{1.84775906502} & 1 \\
+\code{Kepler\allowbreak{}Bouwkamp\allowbreak{}Constant} & \code{0.114942044853} & 1 \\
+\code{Wallis\allowbreak{}Constant} & \code{2.09455148154} & 1 \\
+\code{Euler\allowbreak{}Number} & \code{2.71828182846} & 1 \\
+\code{Ln2} & \code{0.69314718056} & 1 \\
+\code{Lemniscate\allowbreak{}Constant} & \code{2.62205755429} & 1 \\
+\code{Basel\allowbreak{}Number} & \code{1.64493406685} & 1 \\
+\code{Euler\allowbreak{}Constant} & \code{0.577215664902} & 1 \\
+\code{Erdos\allowbreak{}Borwein\allowbreak{}Constant} & \code{1.60669515242} & 1 \\
+\code{Omega\allowbreak{}Constant} & \code{0.56714329041} & 1 \\
+\code{Apery\allowbreak{}Constant} & \code{1.20205690316} & 1 \\
+\code{Laplace\allowbreak{}Limit} & \code{0.662743419349} & 1 \\
+\code{Soldner\allowbreak{}Constant} & \code{1.45136923488} & 1 \\
+\code{Gauss\allowbreak{}Constant} & \code{0.834626841674} & 1 \\
+\code{Second\allowbreak{}Hermite\allowbreak{}Constant} & \code{1.15470053838} & 1 \\
+\code{Liouville\allowbreak{}Constant} & \code{0.110001} & 1 \\
+\code{First\allowbreak{}Continued\allowbreak{}Fraction\allowbreak{}Constant} & \code{0.697774657964} & 1 \\
+\code{Ramanujan\allowbreak{}Constant} & \code{2.62537412641e+17} & 1 \\
+\code{Glaisher\allowbreak{}Kinkelin\allowbreak{}Constant} & \code{1.2824271291} & 1 \\
+\code{Catalan\allowbreak{}Constant} & \code{0.915965594177} & 1 \\
+\code{Dottie\allowbreak{}Number} & \code{0.739085133215} & 1 \\
+\code{Meissel\allowbreak{}Mertens\allowbreak{}Constant} & \code{0.261497212848} & 1 \\
+\code{Universal\allowbreak{}Parabolic\allowbreak{}Constant} & \code{2.29558714939} & 1 \\
+\code{Cahen\allowbreak{}Constant} & \code{0.643410546288} & 1 \\
+\code{Gelfond\allowbreak{}Constant} & \code{23.1406926328} & 1 \\
+\code{Gelfond\allowbreak{}Schneider\allowbreak{}Constant} & \code{2.66514414269} & 1 \\
+\code{Second\allowbreak{}Favard\allowbreak{}Constant} & \code{1.23370055014} & 1 \\
+\code{Golden\allowbreak{}Angle} & \code{2.39996322973} & rad \\
+\code{Sierpinski\allowbreak{}Constant} & \code{2.58498175958} & 1 \\
+\code{Landau\allowbreak{}Ramanujan\allowbreak{}Constant} & \code{0.764223653589} & 1 \\
+\code{First\allowbreak{}Nielsen\allowbreak{}Ramanujan\allowbreak{}Constant} & \code{0.822467033424} & 1 \\
+\code{Gieseking\allowbreak{}Constant} & \code{1.01494160641} & 1 \\
+\code{Bernstein\allowbreak{}Constant} & \code{0.280169499024} & 1 \\
+\code{Tribonacci\allowbreak{}Constant} & \code{1.83928675521} & 1 \\
+\code{Brun\allowbreak{}Constant} & \code{1.9021605831} & 1 \\
+\code{Twin\allowbreak{}Primes\allowbreak{}Constant} & \code{0.660161815847} & 1 \\
+\code{Plastic\allowbreak{}Ratio} & \code{1.32471795724} & 1 \\
+\code{ZValue975} & \code{1.95996398454} & 1 \\
+\code{Prouhet\allowbreak{}Thue\allowbreak{}Morse\allowbreak{}Constant} & \code{0.41245403364} & 1 \\
+\code{Golomb\allowbreak{}Dickman\allowbreak{}Constant} & \code{0.624329988544} & 1 \\
+\code{Lebesgue\allowbreak{}Asymptotic\allowbreak{}Constant} & \code{0.989431273831} & 1 \\
+\code{Feller\allowbreak{}Tornier\allowbreak{}Constant} & \code{0.66131704947} & 1 \\
+\code{Champernowne\allowbreak{}Constant} & \code{0.123456789101} & 1 \\
+\code{Salem\allowbreak{}Constant} & \code{1.17628081826} & 1 \\
+\code{Khinchin\allowbreak{}Constant} & \code{2.68545200107} & 1 \\
+\code{Levy\allowbreak{}Constant} & \code{1.18656911042} & 1 \\
+\code{Exponential\allowbreak{}Levy\allowbreak{}Constant} & \code{3.27582291872} & 1 \\
+\code{Copeland\allowbreak{}Erdos\allowbreak{}Constant} & \code{0.235711131719} & 1 \\
+\code{Mills\allowbreak{}Constant} & \code{1.30637788386} & 1 \\
+\code{Gompertz\allowbreak{}Constant} & \code{0.596347362323} & 1 \\
+\code{Van\allowbreak{}Der\allowbreak{}Pauw\allowbreak{}Constant} & \code{4.53236014183} & 1 \\
+\code{Magic\allowbreak{}Angle} & \code{0.955316618125} & rad \\
+\code{Artin\allowbreak{}Constant} & \code{0.373955813619} & 1 \\
+\code{Porter\allowbreak{}Constant} & \code{1.46707807943} & 1 \\
+\code{Lochs\allowbreak{}Constant} & \code{0.970270114392} & 1 \\
+\code{De\allowbreak{}Vicci\allowbreak{}Tesseract\allowbreak{}Constant} & \code{1.00743475688} & 1 \\
+\code{Lieb\allowbreak{}Square\allowbreak{}Ice\allowbreak{}Constant} & \code{1.53960071784} & 1 \\
+\code{Niven\allowbreak{}Constant} & \code{1.70521114011} & 1 \\
+\code{Stephens\allowbreak{}Constant} & \code{0.575959968893} & 1 \\
+\code{Regular\allowbreak{}Paperfolding\allowbreak{}Constant} & \code{0.850736188202} & 1 \\
+\code{Reciprocal\allowbreak{}Fibonacci\allowbreak{}Constant} & \code{3.35988566624} & 1 \\
+\code{Feigenbaum\allowbreak{}Delta} & \code{4.6692016091} & 1 \\
+\code{Chaitin\allowbreak{}Constant} & \code{0.00787499699781} & 1 \\
+\code{Robbins\allowbreak{}Constant} & \code{0.661707182267} & 1 \\
+\code{Weierstrass\allowbreak{}Constant} & \code{0.474949379988} & 1 \\
+\code{Fransen\allowbreak{}Robinson\allowbreak{}Constant} & \code{2.80777024203} & 1 \\
+\code{Feigenbaum\allowbreak{}Alpha} & \code{2.5029078751} & 1 \\
+\code{Second\allowbreak{}Du\allowbreak{}Bois\allowbreak{}Reymond\allowbreak{}Constant} & \code{0.194528049465} & 1 \\
+\code{Erdos\allowbreak{}Tenenbaum\allowbreak{}Ford\allowbreak{}Constant} & \code{0.0860713320559} & 1 \\
+\code{Conway\allowbreak{}Constant} & \code{1.30357726903} & 1 \\
+\code{Hafner\allowbreak{}Sarnak\allowbreak{}Mc\allowbreak{}Curley\allowbreak{}Constant} & \code{0.353236371855} & 1 \\
+\code{Backhouse\allowbreak{}Constant} & \code{1.45607494858} & 1 \\
+\code{Viswanath\allowbreak{}Constant} & \code{1.13198824879} & 1 \\
+\code{Komornik\allowbreak{}Loreti\allowbreak{}Constant} & \code{1.78723165018} & 1 \\
+\code{Embree\allowbreak{}Trefethen\allowbreak{}Constant} & \code{0.70258} & 1 \\
+\code{Heath\allowbreak{}Brown\allowbreak{}Moroz\allowbreak{}Constant} & \code{0.00131764115485} & 1 \\
+\code{MRBConstant} & \code{0.187859642462} & 1 \\
+\code{Prime\allowbreak{}Constant} & \code{0.414682509851} & 1 \\
+\code{Somos\allowbreak{}Quadratic\allowbreak{}Recurrence\allowbreak{}Constant} & \code{1.66168794963} & 1 \\
+\code{Foias\allowbreak{}Constant} & \code{1.18745235113} & 1 \\
+\code{Logarithmic\allowbreak{}Capacity\allowbreak{}Unit\allowbreak{}Square} & \code{0.590170299508} & 1 \\
+\code{Taniguchi\allowbreak{}Constant} & \code{0.678234491917} & 1 \\
+\code{Speed\allowbreak{}Light} & \code{299792458} & m/s \\
+\code{Planck\allowbreak{}Constant} & \code{6.62607015e-34} & J s \\
+\code{Reduced\allowbreak{}Planck\allowbreak{}Constant} & \code{1.054571817e-34} & J s \\
+\code{Boltzmann\allowbreak{}Constant} & \code{1.380649e-23} & J/K \\
+\code{Gravitational\allowbreak{}Constant} & \code{6.6743e-11} & m\textasciicircum{}3 kg\textasciicircum{}-1 s\textasciicircum{}-2 \\
+\code{Cosmological\allowbreak{}Constant\allowbreak{}Planck} & \code{1.089e-52} & m\textasciicircum{}-2 \\
+\code{Cosmological\allowbreak{}Constant\allowbreak{}Lambda\allowbreak{}CDM} & \code{1.088e-52} & m\textasciicircum{}-2 \\
+\code{Stefan\allowbreak{}Boltzmann\allowbreak{}Constant} & \code{5.670374419e-08} & W m\textasciicircum{}-2 K\textasciicircum{}-4 \\
+\code{First\allowbreak{}Radiation\allowbreak{}Constant} & \code{3.741771852e-16} & W m\textasciicircum{}2 \\
+\code{First\allowbreak{}Radiation\allowbreak{}Constant\allowbreak{}Spectral\allowbreak{}Radiance} & \code{1.191042972e-16} & W m\textasciicircum{}2 sr\textasciicircum{}-1 \\
+\code{Second\allowbreak{}Radiation\allowbreak{}Constant} & \code{0.01438776877} & m K \\
+\code{Wien\allowbreak{}Wavelength\allowbreak{}Displacement\allowbreak{}Constant} & \code{0.002897771955} & m K \\
+\code{Wien\allowbreak{}Frequency\allowbreak{}Displacement\allowbreak{}Constant} & \code{58789257570} & Hz K\textasciicircum{}-1 \\
+\code{Wien\allowbreak{}Entropy\allowbreak{}Displacement\allowbreak{}Constant} & \code{0.003002916077} & m K \\
+\code{Elementary\allowbreak{}Charge} & \code{1.602176634e-19} & C \\
+\code{Conductance\allowbreak{}Quantum} & \code{7.748091729e-05} & S \\
+\code{Inverse\allowbreak{}Conductance\allowbreak{}Quantum} & \code{12906.40372} & ohm \\
+\code{Von\allowbreak{}Klitzing\allowbreak{}Constant} & \code{25812.80745} & ohm \\
+\code{Josephson\allowbreak{}Constant} & \code{4.835978484e+14} & Hz V\textasciicircum{}-1 \\
+\code{Magnetic\allowbreak{}Flux\allowbreak{}Quantum} & \code{2.067833848e-15} & Wb \\
+\code{Fine\allowbreak{}Structure\allowbreak{}Constant} & \code{0.0072973525643} & 1 \\
+\code{Inverse\allowbreak{}Fine\allowbreak{}Structure\allowbreak{}Constant} & \code{137.035999177} & 1 \\
+\code{Vacuum\allowbreak{}Magnetic\allowbreak{}Permeability} & \code{1.25663706127e-06} & N A\textasciicircum{}-2 \\
+\code{Vacuum\allowbreak{}Impedance} & \code{376.730313412} & ohm \\
+\code{Vacuum\allowbreak{}Electric\allowbreak{}Permittivity} & \code{8.8541878188e-12} & F m\textasciicircum{}-1 \\
+\code{Electron\allowbreak{}Mass} & \code{9.1093837139e-31} & kg \\
+\code{Muon\allowbreak{}Mass} & \code{1.883531627e-28} & kg \\
+\code{Tau\allowbreak{}Mass} & \code{3.16754e-27} & kg \\
+\code{Proton\allowbreak{}Mass} & \code{1.67262192595e-27} & kg \\
+\code{Neutron\allowbreak{}Mass} & \code{1.67492750056e-27} & kg \\
+\code{Proton\allowbreak{}Electron\allowbreak{}Mass\allowbreak{}Ratio} & \code{1836.15267343} & 1 \\
+\code{WZMass\allowbreak{}Ratio} & \code{0.88145} & 1 \\
+\code{Weak\allowbreak{}Mixing\allowbreak{}Angle\allowbreak{}Sin\allowbreak{}Squared} & \code{0.22305} & 1 \\
+\code{Weak\allowbreak{}Mixing\allowbreak{}Angle\allowbreak{}Sin\allowbreak{}Squared\allowbreak{}MSBar} & \code{0.23121} & 1 \\
+\code{Weak\allowbreak{}Mixing\allowbreak{}Angle\allowbreak{}Sin\allowbreak{}Squared\allowbreak{}Effective} & \code{0.23153} & 1 \\
+\code{Electron\allowbreak{}GFactor} & \code{-2.00231930436} & 1 \\
+\code{Muon\allowbreak{}GFactor} & \code{-2.00233184123} & 1 \\
+\code{Proton\allowbreak{}GFactor} & \code{5.5856946893} & 1 \\
+\code{Quantum\allowbreak{}Of\allowbreak{}Circulation} & \code{0.00036369475467} & m\textasciicircum{}2 s\textasciicircum{}-1 \\
+\code{Bohr\allowbreak{}Magneton} & \code{9.2740100657e-24} & J T\textasciicircum{}-1 \\
+\code{Nuclear\allowbreak{}Magneton} & \code{5.0507837393e-27} & J T\textasciicircum{}-1 \\
+\code{Classical\allowbreak{}Electron\allowbreak{}Radius} & \code{2.8179403205e-15} & m \\
+\code{Thomson\allowbreak{}Cross\allowbreak{}Section} & \code{6.6524587051e-29} & m\textasciicircum{}2 \\
+\code{Bohr\allowbreak{}Radius} & \code{5.29177210544e-11} & m \\
+\code{Rydberg\allowbreak{}Constant} & \code{10973731.5682} & m\textasciicircum{}-1 \\
+\code{Rydberg\allowbreak{}Energy} & \code{2.1798723611e-18} & J \\
+\code{Hartree\allowbreak{}Energy} & \code{4.35974472221e-18} & J \\
+\code{Fermi\allowbreak{}Coupling\allowbreak{}Constant} & \code{1.1663787e-05} & GeV\textasciicircum{}-2 \\
+\code{Avogadro\allowbreak{}Constant} & \code{6.02214076e+23} & mol\textasciicircum{}-1 \\
+\code{Molar\allowbreak{}Gas\allowbreak{}Constant} & \code{8.31446261815} & J mol\textasciicircum{}-1 K\textasciicircum{}-1 \\
+\code{Faraday\allowbreak{}Constant} & \code{96485.3321233} & C mol\textasciicircum{}-1 \\
+\code{Molar\allowbreak{}Planck\allowbreak{}Constant} & \code{3.99031271289e-10} & J s mol\textasciicircum{}-1 \\
+\code{Carbon12Molar\allowbreak{}Mass} & \code{0.0120000000126} & kg mol\textasciicircum{}-1 \\
+\code{Atomic\allowbreak{}Mass\allowbreak{}Constant} & \code{1.66053906892e-27} & kg \\
+\code{Molar\allowbreak{}Mass\allowbreak{}Constant} & \code{0.00100000000105} & kg mol\textasciicircum{}-1 \\
+\code{Silicon\allowbreak{}Molar\allowbreak{}Volume} & \code{1.205883199e-05} & m\textasciicircum{}3 mol\textasciicircum{}-1 \\
+\code{Cesium133Hyperfine\allowbreak{}Transition\allowbreak{}Frequency} & \code{9192631770} & Hz \\
+\bottomrule
+\end{longtable}

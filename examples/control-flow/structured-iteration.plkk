@@ -1,0 +1,61 @@
+// Demonstrate every numbered structured-iteration form.
+// Run: plankalkul examples/control-flow/structured-iteration.plkk
+// Output:
+//   3
+//   6
+//   10
+//   9
+//   12
+//   9
+//   12
+
+FUNC StructuredIteration() => (R0[:i], R1[:i], R2[:i], R3[:i], R4[:i], R5[:i], R6[:i]) {
+    // W0 repeats without exposing its counter.
+    0 => Z0[:i]
+    W0(3) {
+        Z0[:i] + 1 => Z0[:i]
+    }
+
+    // W1 counts upward from zero; W2 counts downward to one.
+    0 => Z1[:i]
+    W1(4) => up {
+        Z1[:i] + up => Z1[:i]
+    }
+    0 => Z2[:i]
+    W2(4) => down {
+        Z2[:i] + down => Z2[:i]
+    }
+
+    // W3 and W4 use explicit ascending and descending half-open bounds.
+    0 => Z3[:i]
+    W3(2, 5) => up {
+        Z3[:i] + up => Z3[:i]
+    }
+    0 => Z4[:i]
+    W4(5, 2) => down {
+        Z4[:i] + down => Z4[:i]
+    }
+
+    // W5 selects its direction from the relative endpoint values.
+    0 => Z5[:i]
+    W5(2, 5) => item {
+        Z5[:i] + item => Z5[:i]
+    }
+    0 => Z6[:i]
+    W5(5, 2) => item {
+        Z6[:i] + item => Z6[:i]
+    }
+
+    Z0[:i] => R0[:i]
+    Z1[:i] => R1[:i]
+    Z2[:i] => R2[:i]
+    Z3[:i] => R3[:i]
+    Z4[:i] => R4[:i]
+    Z5[:i] => R5[:i]
+    Z6[:i] => R6[:i]
+}
+
+// Run this file without command-line inputs to execute this example.
+MAIN RunExample() => (R0[:i], R1[:i], R2[:i], R3[:i], R4[:i], R5[:i], R6[:i]) {
+    StructuredIteration() => (R0[:i], R1[:i], R2[:i], R3[:i], R4[:i], R5[:i], R6[:i])
+}

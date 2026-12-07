@@ -1,0 +1,56 @@
+//*** Module for finite real vectors and rectangular matrices. ***//
+
+// Shared dimensions enforce equal vector lengths.
+FUNC VectorAdd(V0[:m*f], V1[:m*f]) => R0[:m*f]{
+    V0[:m*f] => Z0[:m*f]
+    W3(0, m) => index {
+        V0[index:f] + V1[index:f] => Z0[index:f]
+    }
+    Z0[:m*f] => R0[:m*f]
+}
+
+// Return the dot product; empty vectors give zero.
+FUNC DotProduct(V0[:m*f], V1[:m*f]) => R0[:f]{
+    0.0 => Z0[:f]
+    W3(0, m) => index {
+        Z0[:f] + V0[index:f] * V1[index:f] => Z0[:f]
+    }
+    Z0[:f] => R0[:f]
+}
+
+// Add matrices of the same shape without modifying either input.
+FUNC MatrixAdd(V0[:m*n*f], V1[:m*n*f]) => R0[:m*n*f]{
+    V0[:m*n*f] => Z0[:m*n*f]
+    W3(0, m) => row {
+        W3(0, n) => col {
+            V0[row:n*f][col:f] + V1[row:n*f][col:f] => Z0[row:n*f][col:f]
+        }
+    }
+    Z0[:m*n*f] => R0[:m*n*f]
+}
+
+// Exchange rows and columns, constructing the complete result shape first.
+FUNC Transpose(V0[:m*n*f]) => R0[:n*m*f]{
+    ARRAY<n*m*f>(n, m, 0.0) => Z0[:n*m*f]
+    W3(0, m) => row {
+        W3(0, n) => col {
+            V0[row:n*f][col:f] => Z0[col:m*f][row:f]
+        }
+    }
+    Z0[:n*m*f] => R0[:n*m*f]
+}
+
+// Multiply an m-by-n matrix by an n-by-p matrix.
+FUNC MatrixMultiply(V0[:m*n*f], V1[:n*p*f]) => R0[:m*p*f]{
+    ARRAY<m*p*f>(m, p, 0.0) => Z0[:m*p*f]
+    W3(0, m) => row {
+        W3(0, p) => col {
+            0.0 => Z1[:f]
+            W3(0, n) => inner {
+                Z1[:f] + V0[row:n*f][inner:f] * V1[inner:p*f][col:f] => Z1[:f]
+            }
+            Z1[:f] => Z0[row:p*f][col:f]
+        }
+    }
+    Z0[:m*p*f] => R0[:m*p*f]
+}

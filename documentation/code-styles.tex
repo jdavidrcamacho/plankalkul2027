@@ -1,0 +1,68 @@
+\definecolor{codebackground}{HTML}{F3F6FA}
+\definecolor{codeborder}{HTML}{CAD5E2}
+\definecolor{codetext}{HTML}{243247}
+\definecolor{codekeyword}{HTML}{1D4ED8}
+\definecolor{codebuiltin}{HTML}{7C3AED}
+\definecolor{codetype}{HTML}{0F766E}
+\definecolor{codestring}{HTML}{166534}
+\definecolor{codecomment}{HTML}{596579}
+\definecolor{codeoperator}{HTML}{B45309}
+\definecolor{codeinline}{HTML}{24476B}
+
+\lstdefinelanguage{Plankalkul}{
+    morekeywords=[1]{CONS,FUNC,PLAN,MAIN,IMPORT,TYPE,WHERE,W,W0,W1,W2,W3,W4,W5,FIN,IN},
+    morekeywords=[2]{N,DISPLAY,ARRAY,LIST,SET,FORALL,EXISTS,SELECT_ONE,SELECT_ALL,LENGTH,FIRST,LAST,MINIMUM,MAXIMUM,INSERT,CONCAT,IS_STRING,IS_BOOL,IS_FLOAT,IS_INTEGER},
+    morekeywords=[3]{i,u,f,b,c,s,X,X0,X1},
+    sensitive=true,
+    morecomment=[l]{//},
+    morestring=[b]'
+}
+
+\lstdefinestyle{codebase}{
+    language={},
+    basicstyle=\ttfamily\small\color{codetext},
+    keywordstyle=[1]\color{codekeyword}\bfseries,
+    keywordstyle=[2]\color{codebuiltin}\bfseries,
+    keywordstyle=[3]\color{codetype}\bfseries,
+    commentstyle=\color{codecomment}\itshape,
+    stringstyle=\color{codestring},
+    backgroundcolor=\color{codebackground},
+    frame=single,
+    rulecolor=\color{codeborder},
+    framerule=0.4pt,
+    framesep=6pt,
+    xleftmargin=6pt,
+    xrightmargin=6pt,
+    aboveskip=0.8\baselineskip,
+    belowskip=0.8\baselineskip,
+    breaklines=true,
+    breakatwhitespace=false,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    upquote=true,
+    tabsize=4,
+    mathescape=false,
+    texcl=false,
+    literate={}
+}
+
+\lstdefinestyle{plkk}{
+    style=codebase,
+    language=Plankalkul,
+    literate=*
+        {=>}{{\textcolor{codeoperator}{=>}}}2
+        {->}{{\textcolor{codeoperator}{->}}}2
+        {<=}{{\textcolor{codeoperator}{<=}}}2
+        {>=}{{\textcolor{codeoperator}{>=}}}2
+        {!=}{{\textcolor{codeoperator}{!=}}}2
+}
+
+\lstdefinestyle{console}{style=codebase}
+\lstdefinestyle{python}{style=codebase,language=Python}
+
+% Unqualified listings are Plankalkul; console and Python blocks opt out.
+\lstset{style=plkk}
+\newcommand{\code}[1]{\texttt{\color{codeinline}#1}}
+% PDF bookmarks contain plain code names, without typesetting commands.
+\pdfstringdefDisableCommands{\def\code#1{#1}\def\allowbreak{}}

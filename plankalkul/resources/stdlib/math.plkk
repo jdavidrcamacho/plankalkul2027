@@ -1,0 +1,464 @@
+//*** Module for several mathematical formulas. ***//
+
+// Import shared constants rather than duplicating their values.
+IMPORT 'lib/constants' {Ln2 => ln2; Sqrt2 => sqrt2; Pi => pi}
+
+// The runtime already rejects non-finite f inputs.
+TYPE PositiveFinite = f WHERE value > 0
+TYPE LogarithmBase = f WHERE value > 0 & value != 1
+TYPE NonnegativeFinite = f WHERE value >= 0
+TYPE NonnegativeInteger = i WHERE value >= 0
+TYPE NonzeroInteger = i WHERE value != 0
+TYPE OrderedBounds = (f, f) WHERE value[0:f] <= value[1:f]
+// Largest binary64 input whose exponential remains finite.
+TYPE ExpArgument = f WHERE value <= 709.782712893384
+// Bound range reduction so the leading multiple of pi/2 is exact in binary64.
+TYPE TrigArgument = f WHERE value >= -1000000.0 & value <= 1000000.0
+
+// Calculate the factorial of a number.
+FUNC Fact(V0[:NonnegativeInteger]) => R0[:i]{
+    // For n = 0, the loop is skipped and we hardcode 0! = 1.
+    1 => Z0[:i]
+    // W2 counts downward from V0 to 1.
+    W2(V0[:NonnegativeInteger]) => Z1[:i] {
+        // Multiply the running product by the current factor.
+        Z0[:i] * Z1[:i] => Z0[:i]
+    }
+    // Return the completed factorial.
+    Z0[:i] => R0[:i]
+}
+
+// Calculate exp(x) using x = k*ln(2) + r, then scale the series by 2**k.
+FUNC Exp(V0[:ExpArgument]) => R0[:f]{
+    0.0 => Z0[:f]
+    // Smaller inputs round to zero; avoid unbounded range-reduction loops.
+    V0[:ExpArgument] >= -746.0 -> {
+        ln2 => Z1[:f]
+        V0[:ExpArgument] => Z2[:f]
+        0 => Z3[:i]
+        W {
+            Z2[:f] > Z1[:f] / 2.0 -> {
+                Z2[:f] - Z1[:f] => Z2[:f]
+                Z3[:i] + 1 => Z3[:i]
+            }
+        }
+        W {
+            Z2[:f] < -Z1[:f] / 2.0 -> {
+                Z2[:f] + Z1[:f] => Z2[:f]
+                Z3[:i] - 1 => Z3[:i]
+            }
+        }
+        // Numerical split of ln(2): low part leaves a high part with 21
+        // trailing zero mantissa bits, making k*high exact for this range.
+        // This correction is algorithm-specific, not another public constant.
+        1.90821492927058770002e-10 => Z4[:f]
+        Z1[:f] - Z4[:f] => Z5[:f]
+        (V0[:ExpArgument] - Z3[:i] * Z5[:f]) - Z3[:i] * Z4[:f] => Z2[:f]
+        1.0 => Z0[:f]
+        1.0 => Z6[:f]
+        W3(1, 18) => n {
+            Z6[:f] * Z2[:f] / n => Z6[:f]
+            Z0[:f] + Z6[:f] => Z0[:f]
+        }
+        Z3[:i] >= 0 -> {
+            W0(Z3[:i]) { Z0[:f] * 2.0 => Z0[:f] }
+        }
+        Z3[:i] < 0 -> {
+            // Construct the scale separately to avoid repeated subnormal rounding.
+            // Stop at 2**-1022, then apply any remaining factors before the final
+            // multiplication that may produce a subnormal result.
+            1.0 => Z7[:f]
+            0 => Z8[:i]
+            W {
+                (Z8[:i] < -Z3[:i] & Z8[:i] < 1022) -> {
+                    Z7[:f] / 2.0 => Z7[:f]
+                    Z8[:i] + 1 => Z8[:i]
+                }
+            }
+            W0(-Z3[:i] - Z8[:i]) { Z0[:f] / 2.0 => Z0[:f] }
+            Z0[:f] * Z7[:f] => Z0[:f]
+        }
+    }
+    Z0[:f] => R0[:f]
+}
+
+// Calculate the natural logarithm of a number.
+FUNC Ln(V0[:PositiveFinite]) => R0[:f]{
+    V0[:PositiveFinite] => Z0[:f]
+    // Z1 counts the powers of two removed.
+    0 => Z1[:i]
+    // Halve large values to bring them near 1.
+    sqrt2 => Z2[:f]
+    W {
+        Z0[:f] > Z2[:f] -> {
+            Z0[:f] / 2.0 => Z0[:f]
+            Z1[:i] + 1 => Z1[:i]
+        }
+    }
+    // Double small values to bring them near 1.
+    Z2[:f] / 2.0 => Z3[:f]
+    W {
+        Z0[:f] < Z3[:f] -> {
+            Z0[:f] * 2.0 => Z0[:f]
+            Z1[:i] - 1 => Z1[:i]
+        }
+    }
+    // ln(x) = 2 * (z + (z**3)/3 + (z**5)/5 + ...), z = (x-1)/(x+1).
+    (Z0[:f] - 1.0) / (Z0[:f] + 1.0) => Z4[:f]
+    // Save z squared for each new term.
+    Z4[:f] * Z4[:f] => Z5[:f]
+    // Z6 holds the sum; Z7 holds the next odd divisor.
+    Z4[:f] => Z6[:f]
+    3 => Z7[:i]
+    W {
+        Z7[:i] < 25 -> {
+            Z4[:f] * Z5[:f] => Z4[:f]
+            Z6[:f] + Z4[:f] / Z7[:i] => Z8[:f]
+            // Stop when the sum no longer changes.
+            Z8[:f] = Z6[:f] -> FIN
+            Z8[:f] => Z6[:f]
+            Z7[:i] + 2 => Z7[:i]
+        }
+    }
+    // Restore the scale by adding Z1 * ln(2).
+    ln2 => Z9[:f]
+    2.0 * Z6[:f] + Z1[:i] * Z9[:f] => R0[:f]
+}
+
+// Calculate the base-10 logarithm using log10(x) = ln(x) / ln(10).
+FUNC Log(V0[:PositiveFinite]) => R0[:f]{
+    Ln(V0[:PositiveFinite]) => Z0[:f]
+    Ln(10.0) => Z1[:f]
+    Z0[:f] / Z1[:f] => R0[:f]
+}
+
+// Calculate the square root of a number.
+FUNC SqRoot(V0[:NonnegativeFinite]) => R0[:f]{
+    V0[:NonnegativeFinite] => Z0[:f]
+    // Zero is already its own square root and skips all divisions below.
+    0.0 => R0[:f]
+    Z0[:f] > 0.0 -> {
+        // Scale into [1, 4) so Newton's method converges quickly.
+        // Z1 tracks the factor needed to restore the square root's scale.
+        1.0 => Z1[:f]
+        // Dividing the value by 4 divides its square root by 2.
+        W {
+            Z0[:f] >= 4.0 -> {
+                Z0[:f] / 4.0 => Z0[:f]
+                Z1[:f] * 2.0 => Z1[:f]
+            }
+        }
+        // Multiplying small values by 4 needs the opposite scale correction.
+        W {
+            Z0[:f] < 1.0 -> {
+                Z0[:f] * 4.0 => Z0[:f]
+                Z1[:f] / 2.0 => Z1[:f]
+            }
+        }
+        // The scaled root lies in [1, 2), so start with an estimate of 2.
+        2.0 => Z2[:f]
+        // Six Newton updates suffice for floating-point precision here.
+        W0(6) {
+            // Average the estimate with value / estimate to refine the root.
+            (Z2[:f] + Z0[:f] / Z2[:f]) / 2.0 => Z2[:f]
+        }
+        // Undo the scaling to obtain the square root of the original input.
+        Z2[:f] * Z1[:f] => R0[:f]
+    }
+}
+
+// Calculate the absolute value of a number.
+FUNC Abs(V0[:f]) => R0[:f]{
+    V0[:f] => Z0[:f]
+    Z0[:f] < 0.0 -> { -Z0[:f] => Z0[:f] }
+    Z0[:f] => R0[:f]
+}
+
+// Calculate the integer powers (V0**V1), meaning it does the
+// multiplication of the base V0, V1 times.
+FUNC Pow(V0[:f], V1[:i]) => R0[:f]{
+    V0[:f] => Z0[:f]
+    V1[:i] => Z1[:i]
+    Z1[:i] < 0 -> {
+        1.0 / Z0[:f] => Z0[:f]
+        -Z1[:i] => Z1[:i]
+    }
+    1.0 => Z2[:f]
+    // Consume powers of two without converting arbitrary-size integers to f.
+    W {
+        Z1[:i] > 0 -> {
+            1 => Z3[:i]
+            Z0[:f] => Z4[:f]
+            W {
+                Z3[:i] + Z3[:i] <= Z1[:i] -> {
+                    Z4[:f] * Z4[:f] => Z4[:f]
+                    Z3[:i] + Z3[:i] => Z3[:i]
+                }
+            }
+            Z2[:f] * Z4[:f] => Z2[:f]
+            Z1[:i] - Z3[:i] => Z1[:i]
+        }
+    }
+    Z2[:f] => R0[:f]
+}
+
+// Approximate equality checks whether two numbers (V0 and V1) are close enough
+// given a relative tolerance v2 and a absolute tolerance V3.
+// |V0-V1| <= max(relative_tolerance * max(|V0|, |V1|), absolute_tolerance).
+FUNC ApproxEqual(V0[:f], V1[:f], V2[:NonnegativeFinite], V3[:NonnegativeFinite]) => R0[:b]{
+    #t => Z0[:b]
+    V0[:f] != V1[:f] -> {
+        Abs(V0[:f]) => Z1[:f]
+        Abs(V1[:f]) => Z2[:f]
+        Z1[:f] => Z3[:f]
+        Z2[:f] > Z3[:f] -> { Z2[:f] => Z3[:f] }
+        // Subtract before scaling when signs agree to preserve close differences.
+        (V0[:f] >= 0.0 & V1[:f] >= 0.0) | (V0[:f] <= 0.0 & V1[:f] <= 0.0) => Z5[:b]
+        0.0 => Z4[:f]
+        #f => Z0[:b]
+        Z5[:b] -> {
+            Abs(V0[:f] - V1[:f]) => Z6[:f]
+            Z6[:f] <= V3[:NonnegativeFinite] => Z0[:b]
+            Z6[:f] / Z3[:f] => Z4[:f]
+        }
+        !Z5[:b] -> { Z1[:f] / Z3[:f] + Z2[:f] / Z3[:f] => Z4[:f] }
+        Z0[:b] | Z4[:f] <= V2[:NonnegativeFinite] => Z0[:b]
+        // A tolerance at least twice the scale always covers the difference.
+        (!Z5[:b] & V3[:NonnegativeFinite] / 2.0 >= Z3[:f]) -> { #t => Z0[:b] }
+        (!Z5[:b] & V3[:NonnegativeFinite] / 2.0 < Z3[:f]) -> {
+            Z0[:b] | Z4[:f] <= V3[:NonnegativeFinite] / Z3[:f] => Z0[:b]
+        }
+    }
+    Z0[:b] => R0[:b]
+}
+
+// Return the smaller or larger of two finite real values.
+FUNC Min(V0[:f], V1[:f]) => R0[:f]{
+    V0[:f] => Z0[:f]
+    V1[:f] < Z0[:f] -> { V1[:f] => Z0[:f] }
+    Z0[:f] => R0[:f]
+}
+
+FUNC Max(V0[:f], V1[:f]) => R0[:f]{
+    V0[:f] => Z0[:f]
+    V1[:f] > Z0[:f] -> { V1[:f] => Z0[:f] }
+    Z0[:f] => R0[:f]
+}
+
+// Clamp V0 to the inclusive interval [V1, V2]; reject reversed bounds.
+FUNC Clamp(V0[:f], V1[:f], V2[:f]) => R0[:f]{
+    // Compare bounds directly, avoiding overflow from their difference.
+    (V1[:f], V2[:f]) => Z0[:OrderedBounds]
+    Max(V0[:f], V1[:f]) => Z1[:f]
+    Min(Z1[:f], V2[:f]) => R0[:f]
+}
+
+// Truncate toward zero, returning an arbitrary-size integer.
+FUNC Trunc(V0[:f]) => R0[:i]{
+    Abs(V0[:f]) => Z0[:f]
+    1.0 => Z1[:f]
+    1 => Z2[:i]
+    LIST<i>(1) => Z3[:LIST<i>]
+    // Store exact integer weights alongside floating-point powers of two.
+    // The halved limit prevents overflow while finding the largest power.
+    W {
+        Z1[:f] <= Z0[:f] / 2.0 -> {
+            Z1[:f] * 2.0 => Z1[:f]
+            Z2[:i] * 2 => Z2[:i]
+            CONCAT(Z3[:LIST<i>], LIST<i>(Z2[:i])) => Z3[:LIST<i>]
+        }
+    }
+    0 => Z4[:i]
+    W2(Z3[:LIST<i>]) => weight {
+        Z0[:f] >= Z1[:f] -> {
+            Z0[:f] - Z1[:f] => Z0[:f]
+            Z4[:i] + weight => Z4[:i]
+        }
+        Z1[:f] / 2.0 => Z1[:f]
+    }
+    V0[:f] < 0.0 -> { -Z4[:i] => Z4[:i] }
+    Z4[:i] => R0[:i]
+}
+
+// Round toward negative infinity.
+FUNC Floor(V0[:f]) => R0[:i]{
+    Trunc(V0[:f]) => Z0[:i]
+    V0[:f] < Z0[:i] -> { Z0[:i] - 1 => Z0[:i] }
+    Z0[:i] => R0[:i]
+}
+
+// Round toward positive infinity.
+FUNC Ceil(V0[:f]) => R0[:i]{
+    Trunc(V0[:f]) => Z0[:i]
+    V0[:f] > Z0[:i] -> { Z0[:i] + 1 => Z0[:i] }
+    Z0[:i] => R0[:i]
+}
+
+// Round to nearest integer, with exact halfway values away from zero.
+FUNC Round(V0[:f]) => R0[:i]{
+    Trunc(V0[:f]) => Z0[:i]
+    // Inspect the fraction instead of adding 0.5, which can round prematurely.
+    V0[:f] - Z0[:i] => Z1[:f]
+    Z1[:f] >= 0.5 -> { Z0[:i] + 1 => Z0[:i] }
+    Z1[:f] <= -0.5 -> { Z0[:i] - 1 => Z0[:i] }
+    Z0[:i] => R0[:i]
+}
+
+// Integer remainder with the divisor's sign (floor-division convention).
+FUNC Mod(V0[:i], V1[:NonzeroInteger]) => R0[:i]{
+    V0[:i] => Z0[:i]
+    V1[:NonzeroInteger] => Z1[:i]
+    Z0[:i] < 0 -> { -Z0[:i] => Z0[:i] }
+    Z1[:i] < 0 -> { -Z1[:i] => Z1[:i] }
+    // Subtract descending doubled divisors without any conversion to f.
+    LIST<i>(Z1[:i]) => Z2[:LIST<i>]
+    W {
+        Z1[:i] + Z1[:i] <= Z0[:i] -> {
+            Z1[:i] + Z1[:i] => Z1[:i]
+            CONCAT(Z2[:LIST<i>], LIST<i>(Z1[:i])) => Z2[:LIST<i>]
+        }
+    }
+    W2(Z2[:LIST<i>]) => divisor {
+        Z0[:i] >= divisor -> { Z0[:i] - divisor => Z0[:i] }
+    }
+    V0[:i] < 0 -> { -Z0[:i] => Z0[:i] }
+    (Z0[:i] != 0 & ((V0[:i] < 0) != (V1[:NonzeroInteger] < 0))) -> {
+        Z0[:i] + V1[:NonzeroInteger] => Z0[:i]
+    }
+    Z0[:i] => R0[:i]
+}
+
+// Nonnegative greatest common divisor; Gcd(0, 0) is 0.
+FUNC Gcd(V0[:i], V1[:i]) => R0[:i]{
+    V0[:i] => Z0[:i]
+    V1[:i] => Z1[:i]
+    Z0[:i] < 0 -> { -Z0[:i] => Z0[:i] }
+    Z1[:i] < 0 -> { -Z1[:i] => Z1[:i] }
+    // Euclid's algorithm terminates when the remainder is zero.
+    W {
+        Z1[:i] != 0 -> {
+            Mod(Z0[:i], Z1[:i]) => Z2[:i]
+            Z1[:i] => Z0[:i]
+            Z2[:i] => Z1[:i]
+        }
+    }
+    Z0[:i] => R0[:i]
+}
+
+// Nonnegative least common multiple; either zero input gives 0.
+FUNC Lcm(V0[:i], V1[:i]) => R0[:i]{
+    0 => R0[:i]
+    (V0[:i] != 0 & V1[:i] != 0) -> {
+        Gcd(V0[:i], V1[:i]) => Z0[:i]
+        V0[:i] => Z1[:i]
+        Z1[:i] < 0 -> { -Z1[:i] => Z1[:i] }
+        0 => Z2[:i]
+        // Divide |V0| by the gcd exactly using doubled divisor/quotient pairs.
+        // Ordinary / returns f and would lose large-integer precision.
+        W {
+            Z1[:i] >= Z0[:i] -> {
+                Z0[:i] => Z3[:i]
+                1 => Z4[:i]
+                W {
+                    Z3[:i] + Z3[:i] <= Z1[:i] -> {
+                        Z3[:i] + Z3[:i] => Z3[:i]
+                        Z4[:i] + Z4[:i] => Z4[:i]
+                    }
+                }
+                Z1[:i] - Z3[:i] => Z1[:i]
+                Z2[:i] + Z4[:i] => Z2[:i]
+            }
+        }
+        Z2[:i] * V1[:i] => Z5[:i]
+        Z5[:i] < 0 -> { -Z5[:i] => Z5[:i] }
+        Z5[:i] => R0[:i]
+    }
+}
+
+// Calculate sin(x) in radians using quadrant reduction and a short series.
+FUNC Sin(V0[:TrigArgument]) => R0[:f]{
+    pi => Z0[:f]
+    Z0[:f] / 2.0 => Z0[:f]
+    Round(V0[:TrigArgument] / Z0[:f]) => Z1[:i]
+    // Numerical split of pi/2: 33 significant bits in each leading part.
+    // These algorithm-specific corrections include pi's rounding residual.
+    6.07710050650619224932e-11 => Z2[:f]
+    Z0[:f] - Z2[:f] => Z3[:f]
+    // Split the low part again to retain precision near tangent poles.
+    (V0[:TrigArgument] - Z1[:i] * Z3[:f]) - Z1[:i] * 6.07710050630396597660e-11 => Z3[:f]
+    Z3[:f] - Z1[:i] * 2.02226624879595063154e-21 => Z3[:f]
+    Mod(Z1[:i], 4) => Z4[:i]
+    // Select sine or cosine on the reduced interval [-pi/4, pi/4].
+    (Z4[:i] = 1 | Z4[:i] = 3) => Z5[:b]
+    Z3[:f] => Z6[:f]
+    Z5[:b] -> { 1.0 => Z6[:f] }
+    Z6[:f] => Z7[:f]
+    -Z3[:f] * Z3[:f] => Z8[:f]
+    W3(1, 10) => n {
+        2 * n + 1 => Z9[:i]
+        Z5[:b] -> { 2 * n - 1 => Z9[:i] }
+        Z6[:f] * Z8[:f] / (2 * n * Z9[:i]) => Z6[:f]
+        Z7[:f] + Z6[:f] => Z7[:f]
+    }
+    (Z4[:i] >= 2) -> { -Z7[:f] => Z7[:f] }
+    // Preserve signed zero.
+    V0[:TrigArgument] = 0.0 -> { V0[:TrigArgument] => Z7[:f] }
+    Z7[:f] => R0[:f]
+}
+
+// Calculate cos(x) in radians using quadrant reduction and a short series.
+FUNC Cos(V0[:TrigArgument]) => R0[:f]{
+    pi => Z0[:f]
+    Z0[:f] / 2.0 => Z0[:f]
+    Round(V0[:TrigArgument] / Z0[:f]) => Z1[:i]
+    // Numerical split of pi/2: 33 significant bits in each leading part.
+    // These algorithm-specific corrections include pi's rounding residual.
+    6.07710050650619224932e-11 => Z2[:f]
+    Z0[:f] - Z2[:f] => Z3[:f]
+    // Split the low part again to retain precision near tangent poles.
+    (V0[:TrigArgument] - Z1[:i] * Z3[:f]) - Z1[:i] * 6.07710050630396597660e-11 => Z3[:f]
+    Z3[:f] - Z1[:i] * 2.02226624879595063154e-21 => Z3[:f]
+    Mod(Z1[:i], 4) => Z4[:i]
+    // Select sine or cosine on the reduced interval [-pi/4, pi/4].
+    (Z4[:i] = 0 | Z4[:i] = 2) => Z5[:b]
+    Z3[:f] => Z6[:f]
+    Z5[:b] -> { 1.0 => Z6[:f] }
+    Z6[:f] => Z7[:f]
+    -Z3[:f] * Z3[:f] => Z8[:f]
+    W3(1, 10) => n {
+        2 * n + 1 => Z9[:i]
+        Z5[:b] -> { 2 * n - 1 => Z9[:i] }
+        Z6[:f] * Z8[:f] / (2 * n * Z9[:i]) => Z6[:f]
+        Z7[:f] + Z6[:f] => Z7[:f]
+    }
+    (Z4[:i] = 1 | Z4[:i] = 2) -> { -Z7[:f] => Z7[:f] }
+    Z7[:f] => R0[:f]
+}
+
+// Calculate tan(x) in radians. Values near odd multiples of pi/2 are sensitive.
+FUNC Tan(V0[:TrigArgument]) => R0[:f]{
+    Sin(V0[:TrigArgument]) => Z0[:f]
+    Cos(V0[:TrigArgument]) => Z1[:f]
+    Z0[:f] / Z1[:f] => R0[:f]
+}
+
+// Calculate sqrt(x*x + y*y) without squaring the original magnitudes.
+FUNC Hypot(V0[:f], V1[:f]) => R0[:f]{
+    Abs(V0[:f]) => Z0[:f]
+    Abs(V1[:f]) => Z1[:f]
+    Max(Z0[:f], Z1[:f]) => Z2[:f]
+    Min(Z0[:f], Z1[:f]) => Z3[:f]
+    0.0 => R0[:f]
+    Z2[:f] > 0.0 -> {
+        Z3[:f] / Z2[:f] => Z4[:f]
+        SqRoot(1.0 + Z4[:f] * Z4[:f]) => Z5[:f]
+        Z2[:f] * Z5[:f] => R0[:f]
+    }
+}
+
+// Calculate log_base(x); positive bases below one are also valid.
+FUNC LogBase(V0[:PositiveFinite], V1[:LogarithmBase]) => R0[:f]{
+    Ln(V0[:PositiveFinite]) => Z0[:f]
+    Ln(V1[:LogarithmBase]) => Z1[:f]
+    Z0[:f] / Z1[:f] => R0[:f]
+}

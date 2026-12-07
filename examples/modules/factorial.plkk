@@ -1,0 +1,8 @@
+// Reusable factorial module. Declared plans are available for selective import.
+FUNC Factorial(V0[:i]) => R0[:i] {
+    1 => Z0[:i]
+    W1(V0[:i]) => index {
+        Z0[:i] * (index + 1) => Z0[:i]
+    }
+    Z0[:i] => R0[:i]
+}

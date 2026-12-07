@@ -1,0 +1,81 @@
+//*** Module for lists and list operations. ***//
+
+// Import the HeapSort plan from the sorting module
+IMPORT 'lib/sorting' {HeapSort => Sort}
+
+// Return minimum value of a numeric or string list.
+FUNC MinList(V0[:LIST<X>]) => R0[:X] {
+    MINIMUM(V0[:LIST<X>]) => R0[:X]
+}
+
+// Return maximum value of a numeric or string list.
+FUNC MaxList(V0[:LIST<X>]) => R0[:X] {
+    MAXIMUM(V0[:LIST<X>]) => R0[:X]
+}
+
+// Sum of a list of numbers.
+FUNC SumList(V0[:LIST<f>]) => R0[:f] {
+    0.0 => Z0[:f]
+    W1(V0[:LIST<f>]) => item {
+        Z0[:f] + item => Z0[:f]
+    }
+    Z0[:f] => R0[:f]
+}
+
+// Return the number of elements.
+FUNC LengthList(V0[:LIST<X>]) => R0[:i] {
+    N(V0[:LIST<X>]) => R0[:i]
+}
+
+// Reverse a list, preserving element types.
+FUNC RevertList(V0[:LIST<X>]) => R0[:LIST<X>] {
+    LIST<X>() => Z0[:LIST<X>]
+    W2(V0[:LIST<X>]) => item {
+        CONCAT(Z0[:LIST<X>], LIST<X>(item)) => Z0[:LIST<X>]
+    }
+    Z0[:LIST<X>] => R0[:LIST<X>]
+}
+
+// Extract elements between zero-based positions V1 and V2 (inclusive).
+// Reversed bounds give an empty list; invalid accessed positions are errors.
+FUNC SliceList(V0[:LIST<X>], V1[:i], V2[:i]) => R0[:LIST<X>] {
+    LIST<X>() => Z0[:LIST<X>]
+    W3(V1[:i], V2[:i] + 1) => index {
+        CONCAT(Z0[:LIST<X>], LIST<X>(V0[index:X])) => Z0[:LIST<X>]
+    }
+    Z0[:LIST<X>] => R0[:LIST<X>]
+}
+
+// Return the first position of V1 in V0, or -1 if absent.
+FUNC SearchList(V0[:LIST<X>], V1[:X]) => R0[:i] {
+    -1 => R0[:i]
+    0 => Z0[:i]
+    N(V0[:LIST<X>]) => Z1[:u]
+    W {
+        Z0[:i] < Z1[:u] -> {
+            // Stop as soon as an exact match is found.
+            V0[Z0[:i]:X] = V1[:X] -> {
+                Z0[:i] => R0[:i]
+                FIN
+            }
+            Z0[:i] + 1 => Z0[:i]
+        }
+    }
+}
+
+// Remove duplicates while preserving the first occurrence.
+FUNC DeduplicateList(V0[:LIST<X>]) => R0[:LIST<X>] {
+    LIST<X>() => Z0[:LIST<X>]
+    W1(V0[:LIST<X>]) => item {
+        // IN checks membership; ! negates the result.
+        !(item IN Z0[:LIST<X>]) -> {
+            CONCAT(Z0[:LIST<X>], LIST<X>(item)) => Z0[:LIST<X>]
+        }
+    }
+    Z0[:LIST<X>] => R0[:LIST<X>]
+}
+
+// Return a new numeric or string list in ascending order.
+FUNC SortList(V0[:LIST<X>]) => R0[:LIST<X>] {
+    Sort(V0[:LIST<X>]) => R0[:LIST<X>]
+}

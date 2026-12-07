@@ -1,0 +1,12 @@
+// Build a matrix using runtime sizes, with independent initialized cells.
+// Run: plankalkul examples/data-structures/array-construction.plkk
+// Output:
+//   [[7, 7, 7], [7, 7, 7]]
+FUNC FilledMatrix(V0[:u], V1[:u]) => R0[:m*n*i] {
+    ARRAY<m*n*i>(V0[:u], V1[:u], 7) => R0[:m*n*i]
+}
+
+// Run this file without command-line inputs to execute this example.
+MAIN RunExample() => R0[:m*n*i] {
+    FilledMatrix(2, 3) => R0[:m*n*i]
+}

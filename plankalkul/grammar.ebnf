@@ -1,0 +1,90 @@
+template       ::= {import} {type-definition} declaration {declaration} EOF
+import         ::= "IMPORT" ["TYPE"] STRING "{" import-name {";" import-name} "}"
+import-name    ::= PLAN_NAME "=>" IDENTIFIER
+type-definition ::= "TYPE" TYPE_NAME "=" type ["WHERE" expression]
+declaration    ::= constant-plan | public-plan | private-plan | main-plan
+constant-plan  ::= "CONS" DECLARED_PLAN_NAME "(" ")" "=>" variable statement
+public-plan    ::= "FUNC" DECLARED_PLAN_NAME variable-list "=>" results statement
+private-plan   ::= "PLAN" DECLARED_PLAN_NAME variable-list "=>" results statement
+main-plan  ::= "MAIN" DECLARED_PLAN_NAME "(" ")" "=>" results statement
+results        ::= variable-list | variable
+DECLARED_PLAN_NAME ::= UPPERCASE_IDENTIFIER | "P" NUMBER {"." NUMBER}
+PLAN_NAME      ::= IDENTIFIER | "P" NUMBER {"." NUMBER}
+variable-list  ::= "(" [variable {"," variable}] ")"
+
+statement      ::= block | while | for | call | conditional | assignment | display | fin
+block          ::= "{" {statement} "}"
+while          ::= "W" block
+for            ::= "W0" "(" expression ")" statement
+                 | ("W1" | "W2") "(" expression ")" "=>" variable statement
+                 | ("W3" | "W4" | "W5") "(" expression "," expression ")"
+                   "=>" variable statement
+conditional    ::= expression "->" statement
+assignment     ::= expression "=>" variable
+call           ::= PLAN_NAME "(" [expression {"," expression}] ")" "=>" (variable-list | variable)
+display        ::= "DISPLAY" "(" expression ")"
+fin            ::= "FIN"
+
+expression     ::= disjunction
+disjunction    ::= conjunction {"|" conjunction}
+conjunction    ::= comparison {"&" comparison}
+comparison     ::= additive [("<" | ">" | "=" | "<=" | ">=" | "!=" | "IN") additive]
+additive       ::= product {("+" | "-") product}
+product        ::= unary {("*" | "/") unary}
+unary          ::= ("!" | "-") unary | primary
+primary        ::= NUMBER | FLOAT | "#t" | "#f" | STRING | type-check
+                 | length | array-construction | collection-literal | collection-operation
+                 | predicate-expression | constant-reference | variable | grouped-or-tuple
+constant-reference ::= PLAN_NAME
+grouped-or-tuple ::= "(" expression ["," expression {"," expression}] ")"
+length         ::= "N" "(" expression ")"
+array-construction ::= "ARRAY" "<" type ">" "(" expression ","
+                       expression {"," expression} ")"
+collection-literal ::= ("LIST" | "SET") "<" type ">"
+                       "(" [expression {"," expression}] ")"
+type-check     ::= ("IS_STRING" | "IS_BOOL" | "IS_FLOAT" | "IS_INTEGER")
+                   "(" expression ")"
+collection-operation ::= ("LENGTH" | "FIRST" | "LAST" | "MINIMUM" | "MAXIMUM")
+                         "(" expression ")"
+                       | "INSERT" "(" expression "," expression "," expression ")"
+                       | "CONCAT" "(" expression "," expression ")"
+predicate-expression ::= ("FORALL" | "EXISTS" | "SELECT_ONE" | "SELECT_ALL")
+                         "(" dimension "IN" expression ":" expression ")"
+
+variable       ::= register access {access} | dimension
+register       ::= ("R" | "V" | "Z") NUMBER
+dimension      ::= LOWERCASE_LETTER {LOWERCASE_LETTER}
+access         ::= "[" [expression] ":" type "]"
+type           ::= {dimension "*"} type-base
+type-base      ::= "i" | "u" | "b" | "f" | "c" | "s" | "X" [NUMBER] | BIT_VECTOR
+                 | TYPE_NAME
+                 | "(" type "," type {"," type} ")"
+                 | ("LIST" | "SET") "<" type ">"
+BIT_VECTOR     ::= POSITIVE_NUMBER ".0"
+
+COMMENT        ::= "//" {character except newline}
+NUMBER         ::= DIGIT {DIGIT}
+POSITIVE_NUMBER ::= NONZERO_DIGIT {DIGIT}
+FLOAT          ::= NUMBER "." NUMBER [EXPONENT] | NUMBER EXPONENT
+EXPONENT       ::= ("e" | "E") [("+" | "-")] NUMBER
+STRING         ::= "'" {STRING_UNESCAPED | ESCAPE} "'"
+STRING_UNESCAPED ::= supported non-emoji Unicode scalar except "'", "\\", or control characters
+ESCAPE         ::= "\\" ("\\" | "'" | '"' | "n" | "r" | "t" | "b" | "f" | "0")
+                 | "\\u" HEX_DIGIT HEX_DIGIT HEX_DIGIT HEX_DIGIT
+                 | "\\U" HEX_DIGIT HEX_DIGIT HEX_DIGIT HEX_DIGIT
+                          HEX_DIGIT HEX_DIGIT HEX_DIGIT HEX_DIGIT
+HEX_DIGIT      ::= DIGIT | "a" | "b" | "c" | "d" | "e" | "f"
+                 | "A" | "B" | "C" | "D" | "E" | "F"
+DIGIT          ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+NONZERO_DIGIT  ::= "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+TYPE_NAME      ::= UPPERCASE_LETTER {IDENTIFIER_CONTINUE}
+UPPERCASE_IDENTIFIER ::= UPPERCASE_LETTER {IDENTIFIER_CONTINUE}
+IDENTIFIER     ::= IDENTIFIER_START {IDENTIFIER_CONTINUE}
+IDENTIFIER_START ::= LETTER | "_"
+IDENTIFIER_CONTINUE ::= LETTER | DIGIT | "_"
+LETTER         ::= LOWERCASE_LETTER | UPPERCASE_LETTER
+LOWERCASE_LETTER ::= "a" | ... | "z"
+UPPERCASE_LETTER ::= "A" | ... | "Z"
+
+// Unicode aliases outside strings/comments: ⇒ =>, → ->, ≤ <=, ≥ >=, ≠ !=,
+// ∧ &, ∨ |, ¬ !, × *, ÷ /, − -, and ∈ IN. ASCII rules and precedence apply.

@@ -1,0 +1,18 @@
+// Reusable structural aliases and value restrictions.
+// Run: plankalkul examples/data-structures/named-types.plkk
+// Output:
+//   [(2, 3), (4, 5)]
+//   2
+TYPE Positive = u WHERE value > 0
+TYPE Point = (Positive, Positive)
+TYPE Points = LIST<Point> WHERE N(value) > 0
+
+FUNC Inspect(V0[:Points]) => (R0[:Points], R1[:u]) {
+    V0[:Points] => R0[:Points]
+    N(V0[:Points]) => R1[:u]
+}
+
+// Run this file without command-line inputs to execute this example.
+MAIN RunExample() => (R0[:Points], R1[:u]) {
+    Inspect(LIST<Point>((2, 3), (4, 5))) => (R0[:Points], R1[:u])
+}

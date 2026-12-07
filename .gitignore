@@ -1,32 +1,22 @@
-# Prerequisites
-*.d
+__pycache__/
+.coverage
+.mypy_cache/
+.pytest_cache/
+htmlcov/
+*.egg-info/
+build/
+coverage.xml
+dist/
+junit.xml
+editors/vscode/node_modules/
+editors/vscode/*.vsix
+/documentation/api/
 
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
+# LaTeX build files (keep PDF, TeX, and Markdown documentation)
+/documentation/*.aux
+/documentation/*.fdb_latexmk
+/documentation/*.fls
+/documentation/*.log
+/documentation/*.out
+/documentation/*.toc
+/documentation/*.synctex.gz

@@ -6,7 +6,7 @@ and main functions respectively.
 Recognises keywords, plans, V/Z/R registers, types, operators, numbers,
 booleans, single-quoted strings, escapes, and `//` comments. Unicode operator
 aliases receive the same highlighting as ASCII. Interpreter tooling is
-documented in [the English manual](https://github.com/jdavidrcamacho/plankalkul2027/blob/main/documentation/Plankalkul-manual.pdf). The Python
+documented in [the English manual](../../documentation/Plankalkul-manual.pdf). The Python
 distribution is `Plankalkul2027`; the editor extension identity is unchanged.
 Colours follow your editor theme. This repository also provides workspace
 settings for distinct register colours: blue inputs (`V`), amber intermediate

@@ -1,0 +1,46 @@
+{
+  "name": "plankalkul",
+  "displayName": "Plankalkül",
+  "description": "Syntax highlighting for flattened Plankalkül (.plkk) source files.",
+  "version": "0.1.1",
+  "publisher": "plankalkul-local",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license --out plankalkul-0.1.1.vsix"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "plankalkul",
+        "aliases": [
+          "Plankalkül",
+          "Plankalkul"
+        ],
+        "extensions": [
+          ".plkk"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "plankalkul",
+        "scopeName": "source.plankalkul",
+        "path": "./syntaxes/plankalkul.tmLanguage.json"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@vscode/vsce": "3.9.2",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.3.2"
+  }
+}

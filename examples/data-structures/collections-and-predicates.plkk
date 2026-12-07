@@ -1,0 +1,57 @@
+// Demonstrate dynamic lists, finite sets, predicates, and selection.
+// Run: plankalkul examples/data-structures/collections-and-predicates.plkk
+// Output:
+//   4
+//   1
+//   4
+//   1
+//   4
+//   [1, 2, 9, 3, 4]
+//   [1, 2, 3, 4, 5, 6]
+//   True
+//   True
+//   True
+//   2
+//   [3, 4]
+//   {1, 2, 3}
+//   {2, 3}
+
+FUNC CollectionsAndPredicates(V0[:LIST<i>]) => (
+    R0[:u],
+    R1[:i],
+    R2[:i],
+    R3[:i],
+    R4[:i],
+    R5[:LIST<i>],
+    R6[:LIST<i>],
+    R7[:b],
+    R8[:b],
+    R9[:b],
+    R10[:i],
+    R11[:LIST<i>],
+    R12[:SET<i>],
+    R13[:SET<i>]
+) {
+    LENGTH(V0[:LIST<i>]) => R0[:u]
+    FIRST(V0[:LIST<i>]) => R1[:i]
+    LAST(V0[:LIST<i>]) => R2[:i]
+    MINIMUM(V0[:LIST<i>]) => R3[:i]
+    MAXIMUM(V0[:LIST<i>]) => R4[:i]
+    INSERT(V0[:LIST<i>], 2, 9) => R5[:LIST<i>]
+    CONCAT(V0[:LIST<i>], LIST<i>(5, 6)) => R6[:LIST<i>]
+
+    3 IN V0[:LIST<i>] => R7[:b]
+    FORALL(item IN V0[:LIST<i>]: item > 0) => R8[:b]
+    EXISTS(item IN V0[:LIST<i>]: item = 3) => R9[:b]
+    SELECT_ONE(item IN V0[:LIST<i>]: item = 2) => R10[:i]
+    SELECT_ALL(item IN V0[:LIST<i>]: item > 2) => R11[:LIST<i>]
+
+    // Sets remove duplicates and do not promise traversal order.
+    SET<i>(3, 1, 2, 3) => R12[:SET<i>]
+    SELECT_ALL(item IN SET<i>(3, 1, 2, 3): item > 1) => R13[:SET<i>]
+}
+
+// Run this file without command-line inputs to execute this example.
+MAIN RunExample() => (R0[:u], R1[:i], R2[:i], R3[:i], R4[:i], R5[:LIST<i>], R6[:LIST<i>], R7[:b], R8[:b], R9[:b], R10[:i], R11[:LIST<i>], R12[:SET<i>], R13[:SET<i>]) {
+    CollectionsAndPredicates(LIST<i>(1, 2, 3, 4)) => (R0[:u], R1[:i], R2[:i], R3[:i], R4[:i], R5[:LIST<i>], R6[:LIST<i>], R7[:b], R8[:b], R9[:b], R10[:i], R11[:LIST<i>], R12[:SET<i>], R13[:SET<i>])
+}

@@ -1,0 +1,6 @@
+// Packaged-resource example used by load_package().
+IMPORT 'library' { Double => Twice }
+
+FUNC Main(V0[:i]) => R0[:i] {
+    Twice(V0[:i]) => R0[:i]
+}

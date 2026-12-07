@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  GtkSourceView language definition for Plankalkul .plkk templates.
+  Language-definition format version 2.0 works with GtkSourceView 2 through 5.
+-->
+<language id="plankalkul" _name="Plankalkül" version="2.0" _section="Source">
+  <metadata>
+    <property name="mimetypes">text/plain</property>
+    <property name="globs">*.plkk</property>
+    <property name="line-comment-start">//</property>
+  </metadata>
+
+  <styles>
+    <style id="comment" name="Comment" map-to="def:comment"/>
+    <style id="string" name="String" map-to="def:string"/>
+    <style id="escape" name="Escape" map-to="def:special-char"/>
+    <style id="declaration" name="Declaration" map-to="def:preprocessor"/>
+    <style id="keyword" name="Keyword" map-to="def:keyword"/>
+    <style id="function" name="Function" map-to="def:function"/>
+    <style id="register" name="Register" map-to="def:identifier"/>
+    <style id="type" name="Type" map-to="def:type"/>
+    <style id="boolean" name="Boolean" map-to="def:boolean"/>
+    <style id="number" name="Number" map-to="def:number"/>
+    <style id="operator" name="Operator" map-to="def:operator"/>
+  </styles>
+
+  <definitions>
+    <context id="plankalkul">
+      <include>
+        <context ref="plankalkul:comment"/>
+        <context ref="plankalkul:string"/>
+        <context ref="plankalkul:declarations"/>
+        <context ref="plankalkul:keywords"/>
+        <context ref="plankalkul:plans"/>
+        <context ref="plankalkul:registers"/>
+        <context ref="plankalkul:types"/>
+        <context ref="plankalkul:booleans"/>
+        <context ref="plankalkul:numbers"/>
+        <context ref="plankalkul:operators"/>
+      </include>
+    </context>
+
+    <context id="comment" style-ref="comment">
+      <start>\/\/</start>
+      <end>$</end>
+    </context>
+
+    <context id="string" end-at-line-end="true" style-ref="string">
+      <start>'</start>
+      <end>'</end>
+      <include>
+        <context id="escape" style-ref="escape">
+          <match><![CDATA[\\(?:[\\'"nrtbf0]|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})]]></match>
+        </context>
+      </include>
+    </context>
+
+    <context id="declarations" style-ref="declaration">
+      <keyword>CONS</keyword>
+      <keyword>FUNC</keyword>
+      <keyword>PLAN</keyword>
+      <keyword>MAIN</keyword>
+      <keyword>IMPORT</keyword>
+      <keyword>TYPE</keyword>
+      <keyword>WHERE</keyword>
+    </context>
+
+    <context id="keywords" style-ref="keyword">
+      <keyword>ARRAY</keyword>
+      <keyword>LIST</keyword>
+      <keyword>SET</keyword>
+      <keyword>IN</keyword>
+      <keyword>FORALL</keyword>
+      <keyword>EXISTS</keyword>
+      <keyword>SELECT_ONE</keyword>
+      <keyword>SELECT_ALL</keyword>
+      <keyword>IS_STRING</keyword>
+      <keyword>IS_BOOL</keyword>
+      <keyword>IS_FLOAT</keyword>
+      <keyword>IS_INTEGER</keyword>
+      <keyword>LENGTH</keyword>
+      <keyword>FIRST</keyword>
+      <keyword>LAST</keyword>
+      <keyword>MINIMUM</keyword>
+      <keyword>MAXIMUM</keyword>
+      <keyword>INSERT</keyword>
+      <keyword>CONCAT</keyword>
+      <keyword>DISPLAY</keyword>
+      <keyword>N</keyword>
+      <keyword>W</keyword>
+      <keyword>W0</keyword>
+      <keyword>W1</keyword>
+      <keyword>W2</keyword>
+      <keyword>W3</keyword>
+      <keyword>W4</keyword>
+      <keyword>W5</keyword>
+      <keyword>FIN</keyword>
+    </context>
+
+    <context id="plans" style-ref="function">
+      <match>\bP[0-9]+(?:\.[0-9]+)*\b</match>
+    </context>
+
+    <context id="registers" style-ref="register">
+      <match>\b[VRZ][0-9]+\b</match>
+    </context>
+
+    <context id="types" style-ref="type">
+      <match>\b(?:[iubfcs]|X[0-9]*|[A-Z][A-Za-z_0-9]*)\b</match>
+    </context>
+
+    <context id="booleans" style-ref="boolean">
+      <match>#(?:t|f)\b</match>
+    </context>
+
+    <context id="numbers" style-ref="number">
+      <match>\b[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\b</match>
+    </context>
+
+    <context id="operators" style-ref="operator">
+      <match><![CDATA[=>|->|<=|>=|!=|[+*/<>=!&|\-]|[⇒→≤≥≠∧∨¬×÷−∈]]]></match>
+    </context>
+  </definitions>
+</language>

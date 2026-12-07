@@ -1,0 +1,1485 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=Blue,
+    filecolor=Blue,
+    urlcolor=Blue,
+    citecolor=Blue,
+}
+\usepackage{indentfirst}
+\usepackage[skip=8pt plus1pt, indent=20pt]{parskip}
+\input{code-styles}
+
+\title{ \textbf{PLANKALKÜL 2027} \\
+A Modern Implementation of Plankalkül\\
+\vspace{0.5cm}
+\large Language Design, Execution Model, and Practical Guide\\
+\large version 0.12.9\vfill}
+
+\author{J. D. R. Camacho}
+\date{}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty} % Hides the number on this page only
+\clearpage
+
+\pagenumbering{arabic}
+\tableofcontents
+
+\newpage
+\section{Historical background and project scope}
+\label{chapter1}
+
+Konrad Zuse developed Plankalkül in the final years of the Second World War and
+completed the design by 1945; however, due to the war, the work remained largely
+disconnected from the programming-language developments that followed. Only later
+studies by Giloi and Rojas and the executable Plankalkül 2000 project made its
+concepts more accessible to modern readers and programmers
+\cite{giloi1997,rojas2000,bruines2010,rojas2023}.
+
+Historically, Plankalkül is important not merely because of when it was developed.
+Its plans operate over structured values rather than exposed machine addresses,
+its type constructions begin with bits and compose into richer structures, and
+its notation separates input values, intermediate values, and results. Zuse wrote
+variables with several vertically arranged lines.  Later linearizations encode
+the same kinds of information in a conventional stream of text \cite{giloi1997,rojas2000}.
+
+The implementation described here takes the latter approach one step further.
+We should see this work as a modernised Plankalkül-inspired language with explicitly
+documented semantics.  It is not a transcription of every manuscript rule, nor
+does it claim that modern facilities such as Unicode strings, IEEE~754 binary64,
+Python-like arrays, or forward data-flow analysis were part of the historical
+language.
+
+With that in mind, this article presents what we call \emph{Plankalkül 2027} (or \emph{Plankalkul 2027} to simplify the notation).
+We provide examples and usage information needed to write and run programs in
+this modernised version of Plankalkül and make the source code available on
+GitHub at the following \href{https://github.com/jdavidrcamacho/plankalkul2027}{link}.
+
+\subsection{Implementation architecture}
+
+Although the project is sometimes informally called a compiler, the current
+execution backend is an interpreter.  The frontend performs compiler-like
+tokenisation, parsing, semantic validation, constraint solving, and type
+checking, but it does not emit machine code, bytecode, or another source
+language. The implementation is deliberately separated into phases and these are briefly explained in the table below
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{0.20\textwidth}X@{}}
+\toprule
+Phase & Responsibility \\
+\midrule
+Lexer & Converts Unicode source text into located tokens and validates literal
+lexical forms. \\
+Parser & Builds immutable abstract-syntax-tree nodes with a hand-written
+recursive-descent parser. \\
+Role validation & Enforces the contracts of read-only \code{V} inputs, mutable
+\code{Z} intermediates, and write-only declared \code{R} results. \\
+Definite assignment & Performs forward data-flow analysis so a \code{Z}
+register cannot be read, indexed, or partially updated before its complete value
+has been initialized. \\
+Type and shape checking & Checks scalar, tuple, array, dynamic-list, finite-set,
+generic, bit-vector, and text types and solves symbolic dimension equalities. \\
+Module loading & Resolves canonical module identities inside a configured root,
+caches a graph, enforces visibility, and rejects import cycles. \\
+Source-unit analysis & Resolves local and imported plan calls, checks signatures,
+propagates generic and shape constraints, and rejects recursion. \\
+Interpreter & Executes the checked tree using isolated invocation frames and
+per-run generic and dimension bindings. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+\subsection{How to use this guide}
+\label{chapter1.1}
+
+A new reader should begin with installation and first execution, then read
+section \ref{chapter4} for register roles, types, expressions, collections,
+and control flow.  Section \ref{chapter5} introduces larger programs and
+cross-file composition.  In section \ref{chapter6} we have the complete
+grammar reference rather than a tutorial, while in section \ref{chapter7}
+we have examples that can be copied into files and run directly. The final
+sections describe the error diagnostics, historical differences, and known
+limits.
+
+\newpage
+\section{Installation and first execution}
+\label{chapter3}
+
+The Plankalkül implementation in this work requires Python~3.10 or newer releases. Its only runtime dependency
+is the \code{regex} package, used to implement the selected Unicode text profile.
+
+\subsection{Online repository}
+
+If you downloaded the GitHub repository, then from the project directory, you can install \emph{Plankalkül 2027} by running in the terminal:
+
+\begin{lstlisting}[style=console]
+python -m pip install .
+\end{lstlisting}
+
+If you wish, there is also a make utility command to install \emph{Plankalkül 2027} in editable mode that can be used by typing:
+
+\begin{lstlisting}[style=console]
+make install-plankalkul
+\end{lstlisting}
+
+\subsection{Software package}
+
+\textcolor{red}{TODO: .deb package}
+
+\subsection{Command line interface}
+
+With the installation finished, you can use the terminal to run \code{plankalkul -h} for help and \code{plankalkul --version} (or \code{plankalkul -v}) to check the installed version. Neither needs a source file. The CLI requires a \code{.plkk} file and runs its main plans in order, with each result printed on its own line.
+
+You can also try and run one of the many examples available in the repository by typing \code{plankalkul} followed by the path to the file, e.g.:
+
+\begin{lstlisting}[style=console]
+plankalkul examples/basics/factorial.plkk
+\end{lstlisting}
+
+Using this example should display in the terminal the result of:
+
+\begin{lstlisting}[style=console]
+720
+\end{lstlisting}
+
+Use \code{--plan RunExample} to select one main plan and \code{--import-root} to bound filesystem imports, e.g.:
+
+\begin{lstlisting}[style=console]
+plankalkul examples/multiple-plans/arithmetic.plkk --plan RunExample
+plankalkul examples/modules/use-factorial.plkk --import-root examples/modules
+\end{lstlisting}
+
+\subsection{Distribution and developer tools}
+\label{chapter3.1}
+To differentiate this work from any other plankalkül implementation available on the internet, we named this distribution \code{Plankalkul2027}, while the command and module are named
+\code{plankalkul}.
+
+\subsubsection{AST and formatting}
+\begin{lstlisting}[style=console]
+plankalkul example.plkk --ast
+plankalkul example.plkk --format
+plankalkul example.plkk --format --check
+plankalkul example.plkk --format --write
+\end{lstlisting}
+
+The AST viewer prints JSON node classes, declaration kinds, interfaces, and
+bodies. Neither AST inspection nor formatting loads imports or executes code.
+The formatter uses four-space blocks and ASCII operators, preserves comments
+and literal spellings, and normalises whitespace. By default it writes to
+stdout. \code{--check} returns 1 when formatting differs, otherwise 0;
+\code{--write} updates the file only after syntax and token checks. Invalid
+source is not rewritten. Formatting is idempotent.
+
+\subsubsection{Unicode operator aliases}
+
+ASCII operators remain valid. The lexer also accepts these aliases outside
+strings and comments:
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Unicode & ASCII meaning \\
+\midrule
+$\Rightarrow$ & \code{=>}: assignment, result interface, import alias \\
+$\rightarrow$ & \code{->}: conditional guard \\
+$\leq$, $\geq$, $\neq$ & \code{<=}, \code{>=}, \code{!=}: comparisons \\
+$\land$, $\lor$, $\neg$ & \code{\&}, \code{|}, \code{!}: Boolean operators \\
+$\times$, $\div$, $-$ & \code{*}, \code{/}, \code{-}: arithmetic \\
+$\in$ & \code{IN}: membership \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For example, \code{MAIN Run() => R0[:i] \{ 2 * 3 => R0[:i] \}} prints
+\code{6}. Aliases have the ASCII operators' precedence and type rules. Error
+locations count characters in the original source. These aliases do not change
+the Unicode restrictions on text values.
+
+\subsubsection{REPL shell}
+\begin{lstlisting}[style=console]
+plankalkul --repl
+\end{lstlisting}
+
+A read–eval–print loop (REPL) shell is available to a user to type single inputs and return a result. You can enter declarations across as many lines as needed, e.g:
+
+\begin{lstlisting}[style=console]
+plkk> CONS Two() => R0[:f] { 2 => R0[:f] }
+plkk> :eval Two * 3
+6.0
+plkk> MAIN Run() => R0[:s] { 'hello' => R0[:s] }
+plkk> :run
+'hello'
+plkk> :memory
+plkk> :quit
+\end{lstlisting}
+
+
+\code{:run} executes every main plan, while \code{:run Name} selects one.
+\code{:eval expression} evaluates an expression with an inferred result type. \code{:ast} and
+\code{:format} inspect or format the buffer while \code{:memory} shows the last
+successful run. \code{:clear} clears source and memory, and \code{:help} lists
+commands. EOF, \code{:quit}, or \code{:exit} exits the shell.
+
+An initial file supplied with \code{--repl} loads into the source buffer but is
+not executed, and later buffer edits are not written back to that file.
+\code{:eval} accepts expressions and buffer constants, but does not reuse
+registers from earlier runs; put plan calls inside a main plan and use
+\code{:run}. At a terminal, arrow keys move the cursor and recall prior input.
+Ctrl-C exits at the prompt; during execution it interrupts the run and retains
+the buffer.
+
+Runs have fresh memory, declarations persist, and errors are recoverable and retain the previous successful memory snapshot. Relative imports are bounded by the file's directory or current directory;
+\code{--import-root} sets the boundary.
+
+\subsubsection{Tracing and memory}
+\begin{lstlisting}[style=console]
+plankalkul example.plkk --trace --memory
+plankalkul --repl --trace
+\end{lstlisting}
+
+Trace events are JSON snapshots on stderr, with the plan name, call depth,
+statement class, and copied registers, dimensions, and active loop bindings.
+They mark entry, return, and before/after successful statements, including
+nested calls and constant evaluations. Failed statements and FIN transfers
+have no successful after event. Events do not carry source line numbers.
+\code{--memory} prints each completed main plan's final memory to stderr; program
+output stays on stdout.
+
+Each event owns a deep copy of memory, so changing it cannot affect execution.
+Observer exceptions propagate. With tracing disabled, execution does not create
+trace snapshots.
+
+\newpage
+\section{Writing programs}
+\label{chapter4}
+\subsection{Templates, plans, and main plans}\label{chapter4.1}
+
+In this work, we call a \textbf{template}, or \textbf{plankalkul template}, any file with the \code{.plkk} extension. In a template, you can write \emph{Plankalkül 2027} code, written as one or more \textbf{plans}. We define a \textbf{plan} as a reusable block of code that performs a specific task. All plans contain a name, optional inputs, a body with the code to run and a return type. In other programming languages like \code{Python} or \code{C++}, we would call them functions, but for historical reasons we call them plans in \emph{Plankalkül 2027}.
+
+There are four different types of plans:
+\begin{itemize}
+\item \textbf{Constant plan} (\code{CONS}): takes no inputs and returns exactly one
+\code{f} result. It is importable and can be used without parentheses.
+Each reference evaluates its body.
+\item \textbf{Public plan} (\code{FUNC}): supported input and result types.
+It is importable, called with parentheses, and assigns its results.
+\item \textbf{Private plan} (\code{PLAN}): is a plan callable only within its defining template. Any other plan in that template can use it.
+\item \textbf{Main plan} (\code{MAIN}): takes no inputs and supported result types.
+It cannot be imported or called. The CLI executes the template's main plans
+in source order and prints their results.
+\end{itemize}
+
+In a template, we can define constant, private, and public plans. If needed, we can also import any constant and public plans from another template. A private plan cannot be imported and can only be used in the template it was written in. To run a template, e.g. when running \code{plankalkul example.plkk}, it needs at least one main plan. All its main plans run in source order, or `--plan Name` selects
+one. Library templates need no main plan and importing them does not execute
+any main plans it contains.
+
+When naming plans within a template, they must be unique. The keyword before a plan name determines its kind; e.g. \code{FUNC Main(...)} is a public plan, not a main plan. Constant plans use \code{CONS Name() => R0[:f]} with an empty parameter list. Overall, we can have a template like
+
+\begin{lstlisting}[style=plkk]
+CONS Pi() => R0[:f] { 3.141592653589793 => R0[:f] }
+PLAN Add(V0[:f], V1[:f]) => R0[:f] {
+    V0[:f] + V1[:f] => R0[:f]
+}
+FUNC AddThree(V0[:f], V1[:f], V2[:f]) => R0[:f] {
+    Add(V0[:f], V1[:f]) => Z0[:f]
+    Z0[:f] + V2[:f] => R0[:f]
+}
+MAIN Sum() => R0[:f] {
+    AddThree(1, 2, 3) => Z0[:f]
+    Z0[:f] + 1 => R0[:f]
+}
+MAIN Circle() => R0[:f] { Pi * 4 => R0[:f] }
+\end{lstlisting}
+
+Running this template prints \code{7.0}, then \code{12.566370614359172}. The main plans run in source order with separate register memory. It cannot be called, and importing a module never runs its main plans.
+A template without a main plan cannot run from the CLI. \code{--plan Sum} selects only that main plan. Put sample values inside a main plan; command-line input values are no longer accepted.
+
+Constant plans may use private plans from the same template, as well as
+public and constant plans. Each reference evaluates the \code{CONS} body; values are not cached. \code{Pi()} is invalid. Public and private plan calls are statements with result targets, for example \code{Add(1, 2) => Z0[:f]}; they are not general expression calls. Recursion, including cycles through \code{CONS} references, remains unsupported. Type restrictions still
+reference only `value` and local predicate bindings.
+
+Only public and constant plans may be selectively imported. An imported public
+plan can call its own template's private plans. All other standard-library modules export public plans and only \code{lib/constants} exports constant plans.
+
+The command-line interface and filesystem loader require root files to use
+\code{.plkk}; the check is case-sensitive, so \code{.PLKK} is rejected. The parser API accepts source text and therefore does not validate a filename or resolve an
+import.
+
+A template contains one or more plans or main plans. A declared plan name must start
+with a capital letter and may use a descriptive identifier or a historical dotted name such as \code{P1.1}. A local name assigned by an import may start with either a lowercase or uppercase letter:
+
+\begin{lstlisting}[style=plkk]
+FUNC ProgramName(input, ...) => output {
+    statements
+}
+\end{lstlisting}
+
+Historical plans were commonly numbered. Dotted \code{P} identifiers are accepted
+alongside names, e.g.:
+
+\begin{lstlisting}[style=plkk]
+FUNC P1.1(input, ...) => output {
+    statements
+}
+
+FUNC P1.2(input, ...) => output {
+    statements
+}
+\end{lstlisting}
+
+
+Plan names must be unique within a template. Whitespace separates adjacent
+plans; no additional delimiter is required. An empty template is invalid.
+The CLI executes every main plan in source order unless \code{--plan} selects one main plan.
+
+Indentation is not syntactically significant, but repository source style uses
+four spaces for each nested block level and does not use tabs. Examples and
+documentation follow this convention.
+
+Multiple outputs are parenthesised:
+
+\begin{lstlisting}[style=plkk]
+FUNC ProgramName(V0[:i]) => (R0[:i], R1[:b]) {
+    V0[:i] => R0[:i]
+    #t => R1[:b]
+}
+\end{lstlisting}
+
+Empty input and output lists are valid:
+
+\begin{lstlisting}[style=plkk]
+FUNC Empty() => () {}
+\end{lstlisting}
+
+
+\subsection{Uppercase keywords}\label{chapter4.2}
+
+We defined that for \emph{Plankalkül 2027} all language keywords are uppercase and case-sensitive. These are:
+
+\begin{lstlisting}[style=plkk]
+CONS FUNC PLAN MAIN IMPORT TYPE WHERE ARRAY LIST SET IN
+FORALL EXISTS SELECT_ONE SELECT_ALL
+LENGTH FIRST LAST MINIMUM MAXIMUM INSERT CONCAT DISPLAY
+IS_STRING IS_BOOL IS_FLOAT IS_INTEGER
+N W W0 W1 W2 W3 W4 W5 FIN
+\end{lstlisting}
+
+These exact names cannot identify a plan, declared type, variable, imported symbol, or import alias. For example, \code{TYPE LENGTH = i} is invalid. Names such as \code{Length\allowbreak{}Of\allowbreak{}List} remain available. Built-in statements, operations, constructors, and declarations use uppercase spellings, including \code{DISPLAY(value)}, \code{LIST<i>(1,\allowbreak{} 2)}, and \code{FIN}. Lowercase spellings do not invoke built-ins.
+
+\subsection{Plans and register roles}\label{chapter4.3}
+
+A template contains one or more plans. Each plan has a name, inputs, and a body, e.g.:
+
+\begin{lstlisting}[style=plkk]
+FUNC Identity(V0[:i]) => R0[:i] {
+    V0[:i] => Z0[:i]
+    Z0[:i] => R0[:i]
+}
+\end{lstlisting}
+
+Plan names must be unique within a template, and adjacent plans need no delimiter beyond ordinary whitespace. A single result may be written directly, while zero or multiple results use parentheses.
+
+In \emph{Plankalkül 2027} the three register classes are contracts rather than naming conventions:
+
+\begin{itemize}
+    \item \code{V0}, \code{V1}, and so on are declared inputs and are read-only.
+    \item \code{Z0}, \code{Z1}, and so on are mutable intermediates introduced by
+    assignment.  Every complete \code{Z} must be definitely assigned before use.
+    \item \code{R0}, \code{R1}, and so on are declared results.  Source code may
+    write them but may not read them.
+\end{itemize}
+
+Every register occurrence carries an annotation. The colon in both \code{V0[:i]} and \code{V0[:m*i]} does not select a component; the absent expression before the colon means the complete register. In \code{V0[Z0[:i]:X]}, the expression before the colon is an array index and the type after it describes the selected value, for example, \code{V0[0:i]} selects element zero and is invalid in an interface. The same rule applies to results:
+
+\begin{lstlisting}[style=plkk]
+// Invalid: the interface declares selected components.
+FUNC Bad(V0[0:i]) => R0[0:i] {
+    V0[0:i] => R0[0:i]
+}
+
+// Valid: the interface declares complete array registers.
+FUNC First(V0[:m*i]) => R0[:i] {
+    V0[0:i] => R0[:i]
+}
+\end{lstlisting}
+
+In conclusion, every referenced \code{V} must appear in the plan input, and every assigned \code{R} must appear in the result.  A \code{Z} is instead introduced in the plan body and may never appear as a plan input.
+
+\subsection{The structural type system}\label{chapter4.4}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}p{0.16\textwidth}X@{}}
+\toprule
+Annotation & Meaning \\
+\midrule
+\code{b} & Boolean value, written \code{\#t} or \code{\#f}. \\
+\code{i} & Arbitrary-precision integer, excluding Boolean. \\
+\code{u} & Arbitrary-precision non-negative integer refinement. \\
+\code{f} & Finite IEEE~754 binary64; integer inputs are converted at storage. \\
+\code{N.0} & Exact positive-width bit vector, such as \code{8.0}. \\
+\code{c} & One supported non-emoji Unicode scalar value. \\
+\code{s} & A sequence of supported non-emoji Unicode scalar values. \\
+\code{X}, \code{X0}, \ldots & Named generic scalar types, consistently bound within one invocation. \\
+\code{m*T} & Homogeneous array of symbolic length \code{m} and element type \code{T}; more dimensions may be prefixed. \\
+\code{(T0,\allowbreak{}T1,\allowbreak{}...)} & Heterogeneous tuple with two or more recursively typed components. \\
+\code{LIST<T>} & Dynamic homogeneous sequence preserving order and duplicates. \\
+\code{SET<T>} & Finite homogeneous unordered collection without duplicates. \\
+\code{Name} & User-declared structural alias, optionally restricted by a
+Boolean predicate. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Arrays and tuples compose in either direction.  For example, \code{m*(i,\allowbreak{}b)} is an array of integer/Boolean pairs, whereas \code{(i,\allowbreak{}m*b)} is a pair whose second component is a Boolean array.
+
+Dimension names are symbolic variables.  The annotation \code{m*n*i} describes a matrix with \code{m} rows and \code{n} columns.  Reusing a name requires equal observed lengths.  Assignments, structural comparisons, loop element bindings, and plan signatures can also prove differently named dimensions equal.  Empty arrays establish only observable dimensions: \code{[]} proves an outer length of zero but provides no evidence for an inner length.
+
+Every complete register has one consistent type.  An indexed-only \code{Z} is invalid because its containing type cannot be recovered.  Generics are invocation-local type variables; repeated occurrences must agree, \code{i} and \code{u} combine as \code{i}, and
+a participating \code{f} widens a numeric binding to \code{f}.  Numeric use of a generic constrains it accordingly. Boolean and numeric bindings never mix.
+
+Dynamic collections remain distinct from arrays; \code{LIST<T>} has no symbolic length and preserves repeated values, while \code{SET<T>} removes duplicates and has no traversal order.  Lists may contain recursive structural values. Set elements are restricted to hashable scalars and tuples of hashable values; arrays and dynamic collections cannot themselves be set elements. List equality observes position and duplicates.  Set equality ignores order but still compares elements recursively using their declared types; for example, raw \code{255} in \code{8.0} compares equal to integer $-1$ inside a set. Lists use the ordinary zero-based component-access syntax; negative indexes are
+invalid.  Sets cannot be indexed because they have no traversal order.
+
+\subsection{Constructing fixed-shape arrays}\label{chapter4.5}
+
+We use \code{ARRAY<m*T>(size,\allowbreak{} initialiser)} to create an array from a runtime size. For multiple dimensions, we need to supply sizes from outermost to innermost, followed by one initialiser. Each row below is a separate example:
+
+\begin{longtable}{@{}p{0.47\textwidth}p{0.46\textwidth}@{}}
+\toprule
+Expression & Result and dimensions \\
+\midrule
+\endhead
+\code{ARRAY<m*i>(3,\allowbreak{} 7)} & \code{[7,\allowbreak{} 7,\allowbreak{} 7]}; \code{m = 3}. \\
+\code{ARRAY<m*n*i>(2,\allowbreak{} 3,\allowbreak{} 0)} & \code{[[0,\allowbreak{} 0,\allowbreak{} 0],\allowbreak{} [0,\allowbreak{} 0,\allowbreak{} 0]]}; \code{m = 2}, \code{n = 3}. \\
+\code{ARRAY<m*n*i>(0,\allowbreak{} 4,\allowbreak{} 0)} & \code{[]}; \code{m = 0}, \code{n = 4}. \\
+\code{ARRAY<m*(i,\allowbreak{}b)>(2,\allowbreak{} (1,\allowbreak{} \#t))} & Two independent copies of the tuple \code{(1,\allowbreak{} \#t)}. \\
+\bottomrule
+\end{longtable}
+
+Sizes must be non-negative integers, not Booleans or floats. Sizes are evaluated in order and bound before evaluating the initialiser once. The initialiser is checked even for an empty array and independently deep-copied into every cell. Its type is the declared array type with the constructor's outer dimensions removed; tuples and dynamic collections may be used as cells. A named array alias is also valid, e.g. \code{ARRAY<Vector>(3,\allowbreak{} 0)} where \code{TYPE Vector = m*i}.
+
+Explicit sizes bind all dimensions, including inner dimensions hidden by an
+empty outer array. Once bound, a dimension cannot change size. Constructing an array does not make a dynamic \code{LIST<T>} assignable to an array type.
+
+\begin{lstlisting}[style=plkk]
+FUNC Filled(V0[:i]) => R0[:m*i] {
+    ARRAY<m*i>(V0[:i], 7) => R0[:m*i]
+}
+\end{lstlisting}
+
+Input \code{3} produces \code{[7,\allowbreak{} 7,\allowbreak{} 7]}; input \code{0} produces \code{[]}.
+
+\subsection{Named structural types and restrictions}\label{chapter4.6}
+
+Named types are declared after imports and before all plans.  They may alias every structural type, including symbolic arrays, generics, tuples containing collections, and collections of tuples:
+
+\begin{lstlisting}[style=plkk]
+TYPE Positive = u WHERE value > 0
+TYPE Point = (Positive, Positive)
+TYPE Points = LIST<Point> WHERE N(value) > 0
+
+FUNC Copy(V0[:Points]) => R0[:Points] {
+    V0[:Points] => R0[:Points]
+}
+\end{lstlisting}
+
+An alias is structural rather than nominal: \code{Point} is compatible with
+\code{(u,\allowbreak{}u)}.  Its source name is nevertheless retained in diagnostics.  Names begin with an uppercase letter; \code{X}, \code{X0}, and the other generic names remain reserved. Duplicate, unknown, and cyclic declarations are rejected.
+
+The optional \code{WHERE} expression has one implicit, read-only binding named \code{value}.  It may introduce its own quantifier or selection bindings but cannot capture registers, dimensions, or plan loop variables.  The expression is statically required to produce \code{b}, even if no plan uses its type. Facts depending on an actual value are checked at runtime on inputs, assignments (including indexed updates), calls, and results.  Nested restrictions are checked recursively.  The built-in \code{u} representation rejects every negative integer; \code{Positive} adds the independent requirement that zero is invalid.  Restrictions neither coerce values nor create nominal subtyping.
+
+\subsection{Numeric semantics}\label{chapter4.7}
+
+The \code{i} and \code{u} domains are unbounded.  Addition and multiplication of two \code{u} values stay in \code{u}; subtraction and unary negation produce \code{i}, because their results may be negative.  Division of ordinary integers produces \code{f}.  Mixing \code{u} with \code{i} produces \code{i}, and mixing either with \code{f} produces \code{f}.
+
+The type \code{N.0} has different semantics. Arithmetic interprets operands as signed two's-complement values and wraps the result modulo $2^N$.  Division truncates toward zero.  Thus incrementing the raw eight-bit pattern \code{127} produces \code{128}, the raw representation of $-128$.  Bit index zero is the least-significant bit and index $N-1$ is the sign bit.  Reading a bit produces \code{b}; assigning \code{b} to a bit changes only that component.  A component index outside the declared width is an execution error.
+
+Binary bit-vector arithmetic accepts a vector of the same width or an unbounded integer; different widths and floating-point operands are static errors.  The vector fixes the result width, and an integer operand need not fit before the final result wraps.  Signed comparisons may likewise compare a scalar vector with \code{i} or \code{u}; for example, raw \code{255} in \code{8.0} equals integer $-1$.  The overflow case $-2^{N-1}/-1$ wraps to $-2^{N-1}$.
+
+The \code{f} type uses finite IEEE~754 binary64, with 53 bits of significand precision including the implicit leading bit.  Conversion and every arithmetic operation round to nearest, with ties to an even least-significant bit.  Subnormal values provide gradual underflow, while a result too small even for a subnormal becomes signed zero.  Overflow, infinity, and NaN are not language values; an operation or conversion that would create a non-finite value raises an execution error.  Mixed integer/\code{f} arithmetic converts the integer for the operation, but mixed comparisons compare exact mathematical values without first rounding the integer to binary64.
+
+
+\subsection{Text}\label{chapter4.8}
+
+All text literals use single quotes and have type \code{s}. A literal of exactly one Unicode scalar can also be used in a \code{c} context. The escape syntax includes common escapes such as \code{\textbackslash n}, \code{\textbackslash t}, four-digit \code{\textbackslash u} escapes, and eight-digit \code{\textbackslash U} escapes.  Indexing and \code{N(text)} count Unicode scalar values, not UTF-8 bytes or grapheme clusters.  Concatenation uses \code{+}, and lexicographic comparison compares scalar sequences.  Lengths and symbolic dimension variables have static type \code{u} because they cannot be negative.
+
+\emph{Plankalkül 2027}  intentionally excludes Unicode emoji while retaining
+multilingual non-emoji text.  Surrogates are also invalid, and no implicit
+Unicode normalisation is performed.  The Unicode~17 profile excludes characters with the \code{Extended\_\allowbreak{}Pictographic}, \code{Regional\_\allowbreak{}Indicator}, or \code{Emoji\_\allowbreak{}Modifier} properties and the emoji presentation selector, keycap mark, and emoji tag characters.
+
+Ordinary digits, \code{\#}, and \code{*} remain available unless combined with excluded emoji-only components.  Combining marks, private-use values, noncharacters, and ordinary unassigned scalars remain valid.  Emoticons assembled from ordinary characters, such as \code{:-)}, are text rather than Unicode emoji.  This is a modern policy, not a feature of historical Plankalkül.
+
+Any combination of \code{c} and \code{s} may be concatenated, always producing \code{s}.  Equality and ordering require matching text types.  A string index has type \code{i} or \code{u}, produces \code{c}, and may replace one scalar in a mutable \code{Z} or writable \code{R} string.  It cannot address a UTF-8 byte or an extended grapheme cluster.
+
+\subsection{Expressions and statements}\label{chapter4.9}
+
+An \emph{expression} computes a value, such as \code{3 + 5} or
+\code{LENGTH(Z0[:LIST<i>])}. A \emph{statement} acts, such as
+storing that value or repeating a block. An expression alone is not a statement; for example, we need to write \code{LENGTH(Z0[:LIST<i>]) => Z1[:u]} to save its result.
+
+\subsubsection{Reading the operators}
+
+\begin{longtable}{@{}p{0.23\textwidth}p{0.38\textwidth}p{0.32\textwidth}@{}}
+\toprule
+Notation & Meaning & Example and result \\
+\midrule
+\endhead
+\code{+}, \code{-}, \code{*}, \code{/\allowbreak{}} & Arithmetic; ordinary integer division produces a float. & \code{3 + 5 * 2} gives \code{13}; \code{5 /\allowbreak{} 2} gives \code{2.5}. \\
+\code{-value} & Negation. & \code{-3} gives negative three. \\
+\code{=}, \code{!=} & Equal, not equal. Use \code{=}, not \code{==}. & \code{3 = 3} gives \code{\#t}. \\
+\code{<}, \code{<=}, \code{>}, \code{>=} & Compare numbers or matching text types. & \code{3 <= 5} gives \code{\#t}. \\
+\code{!}, \code{\&}, \code{|} & Boolean not, and, inclusive or. & \code{!\#t} gives \code{\#f}. \\
+\code{+} with text & Join characters or strings; result is a string. & \code{\textquotesingle{}ab\textquotesingle{} + \textquotesingle{}c\textquotesingle{}} gives \code{\textquotesingle{}abc\textquotesingle{}}. \\
+\code{(expression)} & Group an expression. & \code{(3 + 5) * 2} gives \code{16}. \\
+\code{(3,\allowbreak{} \#t)} & Construct a tuple with two components. & Type \code{(i,\allowbreak{}b)}. \\
+\code{Z0[1:i]} & Read index 1 of an integer list or array. & For \code{[3,\allowbreak{} 5,\allowbreak{} 6]}, gives \code{5}. \\
+\bottomrule
+\end{longtable}
+
+The notation \code{[:i]} means an integer annotation; it does not create a
+second register. \code{Z1[:i]} and \code{Z1[:f]} name the same register and cannot be used as separate integer and floating-point variables. Use different register numbers for different working values.
+
+Expressions include literals, variables, tuple and typed collection literals,
+unary \code{!} and \code{-}, arithmetic, all six comparisons, membership,
+quantifiers, selection, strict Boolean conjunction \code{\&}, strict
+disjunction \code{|}, and cardinality \code{N(value)}.
+
+Precedence from highest to lowest is grouping and primary expressions, unary operators, multiplication/division, addition/subtraction, comparisons, conjunction, and disjunction.  Comparisons do not chain: write two comparisons joined by \code{\&} or \code{|}.  Equality supports compatible recursive arrays, tuples, lists, and sets; ordering is limited to numeric scalars and matching text types.  List equality observes order and duplicates, while set equality does not. Assignment follows the historical value-to-target direction:
+
+\begin{lstlisting}[style=plkk]
+V0[:i] + V1[:i] => Z0[:i]
+Z0[:i] => R0[:i]
+\end{lstlisting}
+
+A guarded statement uses \code{->} and requires a Boolean condition:
+
+\begin{lstlisting}[style=plkk]
+Z0[:i] > 0 -> {
+    Z0[:i] - 1 => Z0[:i]
+}
+\end{lstlisting}
+
+There is no direct \code{else}.  A conservative definite-assignment analysis does not assume a conditional executes.  A value assigned only inside a conditional or loop is therefore not available after it unless it was already initialised before the construct.
+
+\subsubsection{Statements: values before and after}
+\begin{longtable}{@{}p{0.42\textwidth}p{0.24\textwidth}p{0.27\textwidth}@{}}
+\toprule
+Statement & Before & After \\
+\midrule
+\endhead
+\code{3 => Z0[:i]} & \code{Z0} need not exist. & \code{Z0} is \code{3}. \\
+\code{Z0[:i] + 1 => Z0[:i]} & \code{Z0} is \code{3}. & \code{Z0} is \code{4}. \\
+\code{Z0[:i] > 0 -> 9 => Z0[:i]} & \code{Z0} is \code{3}. & \code{Z0} is \code{9}; with a false condition it is unchanged. \\
+\code{W0(3) \{ Z0[:i] + 1 => Z0[:i] \}} & \code{Z0} is \code{0}. & \code{Z0} is \code{3}. \\
+\code{Z0[:i] => R0[:i]} & \code{Z0} is \code{3}; \code{R0[:i]} is declared. & The final result is \code{3}. \\
+\bottomrule
+\end{longtable}
+
+Assignment \code{=>}, comparison \code{=}, and conditional execution
+\code{->} have different purposes. Braces group statements; indentation aids reading but does not define a block. Do not add statement semicolons. A plan call is also a statement: \code{Double(3) => Z0[:i]} stores the result of a separately defined \code{Double} plan. Calls cannot be embedded in arithmetic expressions; call first, then use the stored result.
+
+To express two mutually exclusive branches, save the condition before either branch changes the values it tests:
+
+\begin{lstlisting}[style=plkk]
+FUNC Absolute(V0[:i]) => R0[:i] {
+    V0[:i] => Z0[:i]
+    Z0[:i] < 0 => Z1[:b]
+    Z1[:b] -> { -Z0[:i] => Z0[:i] }
+    !Z1[:b] -> { V0[:i] => Z0[:i] }
+    Z0[:i] => R0[:i]
+}
+\end{lstlisting}
+
+Input \code{-3} produces \code{3}; input \code{5} stays \code{5}. The second branch copies the non-negative input unchanged. Retesting
+\code{Z0[:i] >= 0} after negating a negative input would execute both branches.
+
+\subsubsection{Displaying values during execution}
+
+\code{DISPLAY(expression)} evaluates one expression once and writes its value immediately. No import or result target is needed. Uppercase \code{DISPLAY} is reserved and cannot name a plan or plan-import alias.
+
+\begin{lstlisting}[style=plkk]
+FUNC Show(V0[:LIST<i>]) => () {
+    DISPLAY('Hello world')
+    W1(V0[:LIST<i>]) => value {
+        DISPLAY(value)
+    }
+}
+\end{lstlisting}
+
+Input \code{[3,\allowbreak{} 5,\allowbreak{} 6]} displays the following lines:
+
+\begin{lstlisting}[style=console]
+Hello world
+3
+5
+6
+\end{lstlisting}
+
+Top-level strings and characters are shown without quotes. Each statement adds a newline and flushes standard output; embedded newlines are preserved, and an empty string produces a blank line. Lists and tuples preserve order, nested text is quoted and escaped, sets have deterministic rendered order, and Booleans display as \code{True} or \code{False}. For example, \code{DISPLAY(LIST<s>(\textquotesingle{}a\textquotesingle{},\allowbreak{} \textquotesingle{}b\textquotesingle{}))} shows \code{[\textquotesingle{}a\textquotesingle{},\allowbreak{} \textquotesingle{}b\textquotesingle{}]}.
+
+Use \code{value > 0 -> DISPLAY(value)} for conditional output. In a guarded \code{W}, display must occur inside a guarded clause. It obeys the same type, register-role, and initialisation checks as other statements: \code{R} remains write-only. Use a working \code{Z} register to display an intermediate result. \code{DISPLAY()} and \code{DISPLAY(1,\allowbreak{} 2)} are invalid; use \code{DISPLAY((1,\allowbreak{} 2))} for a tuple. Display is not an expression and has no return value to receive through \code{=>}.
+
+Messages from nested or imported plans follow execution order. A later runtime error does not undo earlier output. The CLI still prints final results after execution, with its existing quoted-text format. An empty result interface \code{=> ()} avoids final result lines when only display output is wanted.
+
+\subsection{Dynamic collection expressions}\label{chapter4.10}
+
+Typed constructors make empty and nonempty literals explicit:
+
+\begin{lstlisting}[style=plkk]
+LIST<i>()
+LIST<i>(3, 1, 3)
+SET<i>()
+SET<i>(3, 1, 3)  // contains 1 and 3
+\end{lstlisting}
+
+The named operations are \code{LENGTH}, \code{FIRST}, \code{LAST},
+\code{MINIMUM}, \code{MAXIMUM}, code{INSERT(LIST,\allowbreak{}index,\allowbreak{}value)}, and
+\code{CONCAT(left,\allowbreak{}right)}.  They return new values and never mutate an operand. \code{LENGTH} accepts a list or set.  \code{FIRST} and \code{LAST} accept only lists; \code{MINIMUM} and \code{MAXIMUM} accept lists or sets whose elements are ordered numeric or text scalars.  Endpoint and extremum operations require a
+nonempty collection.  \code{INSERT} accepts indexes from zero through the current list length, inclusive, and \code{CONCAT} joins two identically typed lists or unions two identically typed sets.  \code{N(value)} and \code{LENGTH(value)} both give list or set cardinality, with result type \code{u}; \code{N} additionally accepts arrays and strings. \code{FIRST}, \code{LAST}, \code{MINIMUM}, and \code{MAXIMUM} return the collection's item type; \code{INSERT} returns a list and \code{CONCAT} preserves the collection kind.
+
+\subsubsection{Operation table: input, expression, result}
+
+For every row below, we start afresh with \code{LIST<i>(3,\allowbreak{} 5,\allowbreak{} 6) => Z0[:LIST<i>]}. The result column uses the CLI's
+square-bracket display for lists. \code{Z0} remains \code{[3,\allowbreak{} 5,\allowbreak{} 6]} after \emph{every} expression.
+
+\begin{longtable}{@{}p{0.47\textwidth}p{0.31\textwidth}p{0.15\textwidth}@{}}
+\toprule
+Expression & What it does & Result \\
+\midrule
+\endhead
+\code{LENGTH(Z0[:LIST<i>])} & Count list elements (duplicates count). & \code{3} \\
+\code{FIRST(Z0[:LIST<i>])} & Read the first element, at index zero. & \code{3} \\
+\code{LAST(Z0[:LIST<i>])} & Read the final element. & \code{6} \\
+\code{MINIMUM(Z0[:LIST<i>])} & Find the smallest element, regardless of position. & \code{3} \\
+\code{MAXIMUM(Z0[:LIST<i>])} & Find the largest element, regardless of position. & \code{6} \\
+\code{INSERT(Z0[:LIST<i>],\allowbreak{} 1,\allowbreak{} 4)} & Insert before index 1; shift later elements right. & \code{[3,\allowbreak{} 4,\allowbreak{} 5,\allowbreak{} 6]} \\
+\code{CONCAT(Z0[:LIST<i>],\allowbreak{} LIST<i>(7,\allowbreak{} 8))} & Join the left list followed by the right list. & \code{[3,\allowbreak{} 5,\allowbreak{} 6,\allowbreak{} 7,\allowbreak{} 8]} \\
+\code{N(Z0[:LIST<i>])} & Count elements; N also accepts arrays and strings. & \code{3} \\
+\bottomrule
+\end{longtable}
+
+\code{FIRST} is about position, while \code{MINIMUM} is about value:
+for \code{LIST<i>(6,\allowbreak{} 3,\allowbreak{} 5)}, the first item is \code{6}, the last is \code{5}, the minimum is \code{3}, and the maximum is \code{6}.
+
+\code{INSERT} adds an item rather than replacing one. Index zero prepends; index \code{LENGTH(values)} appends. For a three-item list, indexes 0 through 3 are valid; negative indexes and index 4 fail. To replace index 1 instead, write \code{4 => Z0[1:i]}; \code{[3,\allowbreak{} 5,\allowbreak{} 6]} then becomes \code{[3,\allowbreak{} 4,\allowbreak{} 6]}. The inserted value must fit the list's item type. \code{CONCAT} needs two lists or two sets of the same type; it cannot mix collection kinds.
+
+\subsubsection{Empty collections and safe access}
+
+\code{LENGTH(LIST<i>())} is zero; inserting at zero into an empty list is
+valid. \code{FIRST}, \code{LAST}, \code{MINIMUM}, and \code{MAXIMUM} fail at runtime on an empty collection. Use a guarded statement to protect such an operation. Both sides of \code{\&} and \code{|} are always evaluated \code{LENGTH(Z0[:LIST<i>]) > 0 \& FIRST(Z0[:LIST<i>]) > 0} is \emph{not} a safe empty-list check.
+
+\begin{lstlisting}[style=plkk]
+FUNC FirstOrZero(V0[:LIST<i>]) => R0[:i] {
+    0 => Z0[:i]
+    LENGTH(V0[:LIST<i>]) > 0 -> {
+        FIRST(V0[:LIST<i>]) => Z0[:i]
+    }
+    Z0[:i] => R0[:i]
+}
+\end{lstlisting}
+
+Input \code{[]} returns \code{0}; input \code{[3,\allowbreak{} 5,\allowbreak{} 6]} returns \code{3}. The initial assignment makes \code{Z0} available even when the guard is false. Use \code{N(\textquotesingle{}abc\textquotesingle{})} to obtain \code{3}; \code{LENGTH(\textquotesingle{}abc\textquotesingle{})} is invalid
+because \code{LENGTH} accepts only dynamic lists and sets. On a matrix,
+\code{N} counts rows, not all scalar cells.
+
+\subsubsection{Membership, tests, and filtering}
+
+The ASCII predicate forms bind a read-only lowercase name only within the expression after the colon:
+
+\begin{lstlisting}[style=plkk]
+3 IN V0[:LIST<i>]
+FORALL(item IN V0[:LIST<i>]: item > 0)
+EXISTS(item IN V0[:SET<i>]: item = 3)
+SELECT_ONE(item IN V0[:LIST<i>]: item = 3)
+SELECT_ALL(item IN V0[:LIST<i>]: item > 0)
+\end{lstlisting}
+
+Membership uses the same checked structural equality as the collection's item type.  Membership, quantification, and selection accept dynamic lists or sets; fixed-shape arrays remain a separate category.
+Universal quantification of an empty collection is true and existential
+quantification is false. \code{SELECT\_\allowbreak{}ONE} requires exactly one matching occurrence and raises an execution error for zero or multiple matches; equal list occurrences count separately. \code{SELECT\_\allowbreak{}ALL} preserves its source
+kind, including a list's order and duplicates or a set's duplicate-free
+unordered semantics.  Predicate bindings may shadow an outer lexical name but cannot be assigned or used outside the predicate expression.
+
+Again let \code{Z0[:LIST<i>]} contain \code{[3,\allowbreak{} 5,\allowbreak{} 6]} we thus have:
+
+\begin{longtable}{@{}p{0.47\textwidth}p{0.31\textwidth}p{0.15\textwidth}@{}}
+\toprule
+Expression & What it does & Result \\
+\midrule
+\endhead
+\code{5 IN Z0[:LIST<i>]} & Test whether an equal element occurs. & \code{\#t} \\
+\code{FORALL(x IN Z0[:LIST<i>]: x > 0)} & Test whether every element satisfies the condition. & \code{\#t} \\
+\code{EXISTS(x IN Z0[:LIST<i>]: x < 0)} & Test whether at least one element satisfies the condition. & \code{\#f} \\
+\code{SELECT\_\allowbreak{}ONE(x IN Z0[:LIST<i>]: x > 5)} & Return the only matching occurrence. & \code{6} \\
+\code{SELECT\_\allowbreak{}ALL(x IN Z0[:LIST<i>]: x >= 5)} & Return a collection of all matching elements. & \code{[5,\allowbreak{} 6]} \\
+\bottomrule
+\end{longtable}
+
+ On \code{LIST<i>(3,\allowbreak{} 3)}, \code{SELECT\_\allowbreak{}ONE(x IN LIST<i>(3,\allowbreak{} 3): x = 3)} fails because two occurrences
+match; it does not mean ``take the first.'' On empty collections,
+\code{SELECT\_\allowbreak{}ALL} returns an empty collection and \code{SELECT\_\allowbreak{}ONE} fails. The displayed \code{\#t}/\code{\#f} are source Boolean values; the CLI prints
+\code{True}/\code{False}.
+
+\subsection{Iteration and termination}\label{chapter4.11}
+
+The six finite numbered forms are summarised below.  Every endpoint is
+exclusive where shown.
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Form & Iteration values \\
+\midrule
+\code{W0(n)} & repeat $n$ times without exposing the counter \\
+\code{W1(n) => x} & $0,1,\ldots,n-1$ \\
+\code{W2(n) => x} & $n,n-1,\ldots,1$ \\
+\code{W3(a,\allowbreak{}b) => x} & $a,a+1,\ldots,b-1$; empty if $a\geq b$ \\
+\code{W4(a,\allowbreak{}b) => x} & $a,a-1,\ldots,b+1$; empty if $a\leq b$ \\
+\code{W5(a,\allowbreak{}b) => x} & move from $a$ toward but exclude $b$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The counts of \code{W0}, \code{W1}, and \code{W2} must be non-negative integers; bounded-loop endpoints may be signed integers.  Except for \code{W0}, the preferred target is an unannotated, read-only lowercase name scoped to the body.  Nested bindings shadow and restore reliably.  An annotated \code{Z} target is also accepted for compatibility and remains ordinary mutable storage.
+
+\code{W1(sequence)} and \code{W2(sequence)} traverse a deep snapshot of an array, string, or dynamic list in forward and reverse order respectively.  A string exposes characters of type \code{c}; an array or list exposes its element type.  Empty sequences perform no iterations.  Heterogeneous tuples and unordered sets are not traversal sources.
+
+\begin{lstlisting}[style=plkk]
+W3(-2, 3) => item {
+    // item is -2, -1, 0, 1, then 2.
+}
+W2('abc') => character {
+    // character is 'c', 'b', then 'a'.
+}
+\end{lstlisting}
+
+\subsubsection{The equivalent of ``for each item in a list''}
+
+Take the following plan as an example:
+
+\begin{lstlisting}[style=plkk]
+FUNC SumList(V0[:LIST<i>]) => R0[:i] {
+    0 => Z0[:i]
+    W1(V0[:LIST<i>]) => item {
+        Z0[:i] + item => Z0[:i]
+    }
+    Z0[:i] => R0[:i]
+}
+
+MAIN RunExample() => R0[:i] {
+    SumList(LIST<i>(3, 5, 6)) => R0[:i]
+}
+\end{lstlisting}
+
+\begin{lstlisting}[style=console]
+plankalkul sum-list.plkk
+14
+\end{lstlisting}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Current item & Total before & Total after \\
+\midrule
+\code{3} & \code{0} & \code{3} \\
+\code{5} & \code{3} & \code{8} \\
+\code{6} & \code{8} & \code{14} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\code{W1(V0[:LIST<i>])} visits values \code{3,\allowbreak{} 5,\allowbreak{} 6}, whereas \code{W1(LENGTH(V0[:LIST<i>]))} visits indexes \code{0,\allowbreak{} 1,\allowbreak{} 2}.
+Use \code{V0[item:i]} inside the latter loop to read the corresponding value. An empty list leaves the initialised total at zero. The lexical name
+\code{item} is read-only and cannot be used after its loop ends.
+
+\subsubsection{Guarded repetition and stopping}
+
+\code{W} is guarded repetition.  It evaluates its top-level guards in source
+order, executes every true clause in a sweep, and repeats until a complete sweep finds no true guard.  Earlier mutations are visible to later guards in the same sweep.  \code{FIN} exits the nearest enclosing \code{W}; it is invalid outside one. It is not a general-purpose break for numbered loops.
+
+The top-level contents of a \code{W} body must be guarded statements or \code{FIN}; ordinary assignments, blocks, and nested loops are permitted inside a guarded branch.  An empty \code{W} terminates immediately, while an always-true guard can repeat forever unless \code{FIN} is reached. In a nested repetition, \code{FIN} belongs to the inner loop.
+
+\begin{lstlisting}[style=plkk]
+FUNC GuardedCountdown(V0[:i]) => R0[:i] {
+    V0[:i] => Z0[:i]
+    W {
+        Z0[:i] <= 0 -> FIN
+        #t -> Z0[:i] - 1 => Z0[:i]
+    }
+    Z0[:i] => R0[:i]
+}
+\end{lstlisting}
+
+\subsection{Default results}\label{chapter4.12}
+
+Before a plan body executes, each declared result absent from optional host memory receives default storage if its observable dimensions are known. Otherwise, initialisation is deferred until a complete assignment supplies the value or an indexed assignment can allocate storage using newly bound sizes. Any observable dimension still unresolved at publication is an execution error.
+
+For unrestricted results,  Boolean defaults to \code{\#f}; \code{f} to binary64 \code{0.0}; \code{c} to the null scalar \code{U+0000}; \code{s} to the empty string; and integer and bit-vector types to zero.  Tuples default each component recursively. Arrays are recursively constructed from their inferred dimensions and leaf defaults. Construction stops at a zero-sized level, so unobservable inner dimensions are not required.
+Dynamic lists and finite sets default to their empty values. This behaviour permits indexed assignments directly into a declared result array.  A generic constrained as Boolean defaults to \code{\#f}; another bound
+or unconstrained generic defaults according to its binding, or to integer zero. An unrestricted result that is never explicitly assigned retains its default.
+
+\subsubsection{Constructing restricted results safely}
+
+A result with named restrictions starts incomplete: either assign a complete value or explicitly fill all scalar and dynamic-collection components. The interpreter does not apply a whole-value predicate to temporary zero-filled storage. Each write must satisfy its selected component type; when all components are present, every nested and whole-value predicate is checked.
+
+\begin{lstlisting}[style=plkk]
+TYPE Positive = u WHERE value > 0
+TYPE Ordered = (Positive, Positive) WHERE value[0:u] < value[1:u]
+
+FUNC Build() => R0[:Ordered] {
+    1 => R0[0:u]
+    2 => R0[1:u]
+}
+\end{lstlisting}
+
+After the first write, the result is incomplete. After the second, it is
+\code{(1,\allowbreak{} 2)} and satisfies both element restrictions and the ordering rule. Omitting either write fails at publication. After completion, writing \code{3 => R0[0:u]} fails immediately because it would break the ordering. The same mechanism handles restricted arrays and nested tuples. Empty fixed arrays have no cells to fill but still undergo whole-array checks. Dynamic collections are supplied as complete components.
+
+\code{m*Positive} checks the scalar predicate separately on each array element. A whole-array alias retains its own predicate at the array level; nesting it inside another array does not change that scope. This also holds for imported aliases and indexed accesses.
+
+Every complete annotation of a register must retain the same recursive
+restriction contract. Mixing \code{Z0[:Positive]} with \code{Z0[:u]} is a static error. Values remain structurally compatible between different registers or plan interfaces. An indexed annotation may use the underlying type, but cannot bypass the canonical restriction or introduce a different restricted type.
+
+\newpage
+\section{Plans, calls, and inference}\label{chapter5}
+
+Declared plan names must start with a capital letter. They may be descriptive names or dotted historical-style identifiers such as \code{P1.1}. Local names assigned by imports
+may start with either lowercase or uppercase letters. Calls are statements, take arguments by value, and must receive
+all results positionally.  Taking a look at the example template located at
+\code{examples/\allowbreak{}multiple-plans/\allowbreak{}arithmetic.plkk}:
+
+\begin{lstlisting}[style=plkk]
+FUNC Arithmetic(V0[:i], V1[:i]) => (R0[:i], R1[:i]) {
+    V0[:i] + V1[:i] => R0[:i]
+    V0[:i] - V1[:i] => R1[:i]
+}
+
+FUNC Main(V0[:i]) => (R0[:i], R1[:i]) {
+    Arithmetic(V0[:i], 2) => (R0[:i], R1[:i])
+}
+
+MAIN RunExample() => (R0[:i], R1[:i]) {
+    Main(7) => (R0[:i], R1[:i])
+}
+\end{lstlisting}
+
+Each invocation has an isolated memory frame.  Arguments and returned values are deep-copied recursively, so a callee cannot mutate caller arrays, tuples, lists, sets, or registers.  Generic types and symbolic dimensions are instantiated independently for each call.  Constraints derived from a callee body propagate through its signature and through wrapper plans.  Call targets are written from left to right so that a later target may use a complete \code{Z} initialised by an earlier target in the same call.  Direct and indirect recursion are rejected.
+
+The language deliberately does not infer complete register declarations or
+public interfaces.  Those annotations remain readable contracts and make
+separate plan checking practical.  Within those boundaries, the implementation infers expression results, tuple-literal component types, generic substitutions, numeric capabilities, and symbolic shape equalities.
+
+\subsection{Modules and imports}\label{chapter5.1}
+
+Imports precede every plan and select names explicitly:
+
+\begin{lstlisting}[style=plkk]
+IMPORT 'factorial' { Factorial => ComputeFactorial }
+IMPORT TYPE 'geometry' { Point => Coordinate }
+
+FUNC Main(V0[:i]) => R0[:i] {
+    ComputeFactorial(V0[:i]) => R0[:i]
+}
+\end{lstlisting}
+
+Only public (\code{FUNC}) and constant (\code{CONS}) plans are exportable.  Each selection must assign an explicit local call name after \code{=>}.  An imported name is visible only inside its importing module and is not re-exported.  Local declarations and
+imports may not collide. The CLI runs only root main plans.
+
+Imported declarations and private plans are not host entry points.
+Named types are exported and imported selectively with the separate
+\code{IMPORT TYPE} form.  Type imports have the same path, local-alias,
+collision, caching, and privacy rules.  A plan import never exposes types and a type import never exposes plans.
+
+Filesystem paths resolve relative to the importing file.  A missing suffix
+becomes \code{.plkk}; any other suffix and every absolute import are rejected. Canonical absolute paths define identity.  The root file's directory is the default import root, but a caller may configure a wider one.  A \code{..} component is permitted only when its canonical destination remains inside that root.  Symbolic links are resolved before the same containment test.
+
+One load compiles each canonical module once, so nested and diamond imports share it.  A cycle is rejected with its complete identity path.  Caching is per load, and loading again observes changed files or resolver content.  Bare imports and unnamed selections are deliberately invalid.
+
+Multiple plans from one file are separated by semicolons inside the selection braces:
+
+\begin{lstlisting}[style=plkk]
+// Invalid: no plans are selected and locally named.
+IMPORT 'math'
+
+// Invalid: Factorial has no local call name.
+IMPORT 'math' { Factorial }
+
+// Valid: every selected plan has an explicit local name.
+IMPORT 'math' {
+    Factorial => ComputeFactorial;
+    Maximum => FindMaximum
+}
+\end{lstlisting}
+
+The suffix may be omitted and is then completed as \code{.plkk}.  If a suffix is written, it must be exactly \code{.plkk}. For example, an import such as
+\code{IMPORT \textquotesingle{}math.plk\textquotesingle{} \{ Maximum => FindMaximum \}} is rejected.
+
+\subsection{Runtime type checks}\label{chapter5.2}
+Each operation returns a Boolean and evaluates its argument once.
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Operation & Values that produce \code{\#t} \\
+\midrule
+\code{IS\_\allowbreak{}STRING(value)} & Strings and characters (s, c) \\
+\code{IS\_\allowbreak{}BOOL(value)} & Booleans only \\
+\code{IS\_\allowbreak{}FLOAT(value)} & Floating-point values \\
+\code{IS\_\allowbreak{}INTEGER(value)} & Integers, unsigned integers, bit vectors \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{lstlisting}[style=plkk]
+FUNC CheckIfString(V0[:X]) => R0[:b] {
+    IS_STRING(V0[:X]) => R0[:b]
+}
+\end{lstlisting}
+Input \code{\textquotesingle{}a\textquotesingle{}} returns \code{\#t}; input \code{10} returns \code{\#f}. Collections return false for every check. Booleans are not integers. Checks inspect the value after input conversion. They do not narrow generic types.
+
+\subsection{Standard library}\label{chapter5.3}
+There are nine bundled modules written in \emph{Plankalkül 2027} and installed with the package. We can select plans explicitly with \code{IMPORT \textquotesingle{}lib/\allowbreak{}module\textquotesingle{}}. Inputs below follow the order \code{V0}, \code{V1}, and so on. Each listed plan returns one \code{R0}:
+
+\begin{lstlisting}[style=plkk]
+IMPORT 'lib/lists' { DeduplicateList => Unique; SortList => Sort }
+FUNC Main(V0[:LIST<s>]) => R0[:LIST<s>] {
+    Unique(V0[:LIST<s>]) => Z0[:LIST<s>]
+    Sort(Z0[:LIST<s>]) => R0[:LIST<s>]
+}
+\end{lstlisting}
+
+Input \code{[\textquotesingle{}pear\textquotesingle{},\allowbreak{} \textquotesingle{}apple\textquotesingle{},\allowbreak{} \textquotesingle{}pear\textquotesingle{}]} returns \code{[\textquotesingle{}apple\textquotesingle{},\allowbreak{} \textquotesingle{}pear\textquotesingle{}]}.
+Save this as \code{cylinder.plkk} and run \code{plankalkul cylinder.plkk}:
+\begin{lstlisting}[style=plkk]
+IMPORT 'lib/geometry' { VolumeCylinder => Cylinder }
+MAIN Run() => R0[:f] { Cylinder(2, 3) => R0[:f] }
+\end{lstlisting}
+
+The result is approximately \code{37.6991118431}. The following catalogue lists public plan arguments and expected results, rounded to twelve significant digits. All modules export public plans except \code{lib/constants}, which exports constant plan values referenced without parentheses.
+
+\paragraph{Strings.}
+\code{lib/strings} provides \code{Find\allowbreak{}String}, \code{Replace\allowbreak{}String}, \code{Split\allowbreak{}String}, \code{Join\allowbreak{}Strings}, and \code{Trim\allowbreak{}String}.
+Matching is literal and case-sensitive, without Unicode normalisation.
+Find returns the first zero-based Unicode scalar position, or \code{-1};
+an empty needle returns \code{0}. Split and replace reject empty separators or needles through \code{NonemptyString = s WHERE N(value) > 0}. Matches do not overlap, and inserted replacement text is not searched again. Split preserves empty fields, including a trailing field; empty input gives \code{['']}. Join inserts its separator only between items; an empty list gives \code{''}. Empty replacement text deletes matches; an empty join separator is valid. Trim removes ASCII space, tab, line feed, carriage return, vertical tab, and form feed from both ends, preserving interior whitespace and other Unicode spaces. The plans leave inputs unchanged; repeated copying can be expensive for large text.
+
+\paragraph{Sets.}
+\code{lib/sets} provides \code{Union\allowbreak{}Set}, \code{Intersection\allowbreak{}Set}, \code{Difference\allowbreak{}Set}, and \code{Is\allowbreak{}Subset}, each taking two \code{SET<X>} inputs.
+The generic element type is a homogeneous scalar, such as a number, string, or Boolean; these interfaces do not accept tuples or collections as elements. Union keeps either set's elements; intersection keeps shared elements; difference keeps only elements of the first set absent from the second. Subset checking permits equality, and the empty set is a subset of every set. Results are unordered and duplicate-free, use exact element equality, and leave inputs unchanged. Union uses \code{CONCAT} on two sets of the same type; the other plans use \code{SELECT\_ALL} and \code{FORALL}. Membership checks can require quadratic work.
+
+\paragraph{Lists and sorting.}
+\code{LIST<X>} infers a homogeneous element type for each invocation, including integers, floating-point numbers, or strings. A list of strings is not a bare string, and mixed text/numeric lists are invalid. Integer-only lists retain integer elements. String ordering is case-sensitive Unicode lexicographic ordering, not locale-dependent dictionary order. Numeric summation remains \code{LIST<f>}; an empty sum is zero. All list and sorting plans leave inputs unchanged. Search and deduplication use exact equality, not a numeric tolerance. Indexes begin at zero. An inclusive slice with start greater than end is empty; otherwise every accessed position must exist. Negative indexes are invalid. Empty reverse, slice with reversed bounds, deduplication and sort results are empty lists; an empty search returns -1. Minimum and maximum require nonempty input. \code{Length\allowbreak{}List} is the count operation. \code{Bubble\allowbreak{}Sort} preserves duplicates and is stable. \code{Stalin\allowbreak{}Sort} is a filter that drops out-of-order values, not a full sort. Repeated concatenation and indexed writes copy lists in this interpreter, so these plans are intended for modest input sizes. \code{Merge\allowbreak{}Sort} uses stable bottom-up merges; \code{Quick\allowbreak{}Sort} uses an explicit stack of index ranges. \code{Counting\allowbreak{}Sort} accepts signed integers spanning at most 1,000,000 values. \code{Radix\allowbreak{}Sort} uses stable binary passes and accepts nonnegative integers. Its exact bit extraction avoids ordinary division, which returns \code{f}.
+
+\paragraph{Geometry.}
+Every dimension has type \code{Non\allowbreak{}Negative\allowbreak{}Length}: a finite, nonnegative \code{f}. Integers supplied as lengths convert to floating point. Use consistent units: perimeters retain the length unit, areas use its square and volumes its cube. Heights are perpendicular distances, not slanted edges. Ellipse inputs are semi-axes. The parallelepiped volume assumes a rectangular base; three arbitrary edge lengths do not determine a general parallelepiped's volume. Cylinder surface area includes both ends and assumes a right cylinder; cuboid surface area assumes right angles. Triangle perimeter checks triangle inequalities and permits degenerate triangles. Zero dimensions are accepted. \code{IMPORT TYPE \textquotesingle{}lib/\allowbreak{}geometry\textquotesingle{}} can select \code{Non\allowbreak{}Negative\allowbreak{}Length}.
+
+\paragraph{Mathematics and precision.}
+All \code{f} inputs must be finite. Factorial uses nonnegative integers;
+square roots require nonnegative values and logarithms require positive values. Powers have integer exponents, including negative ones; zero to zero is 1, while zero to a negative exponent raises an error. \code{Ln} is natural and \code{Log} is base 10. \code{Exp} rejects values above 709.782712893384. Approximate equality requires explicit nonnegative relative and absolute tolerances. The exported math types are \code{Nonnegative\allowbreak{}Integer}, \code{Positive\allowbreak{}Finite}, \code{Nonnegative\allowbreak{}Finite}, and \code{Exp\allowbreak{}Argument}. Binary64 operations can round or underflow to zero; overflowing intermediate values or results raise an error. Geometry is intended for ordinary measurement scales; extremely unequal dimensions can lose precision. Transcendental results are approximations and are not guaranteed to be correctly rounded for every input.
+
+\paragraph{Rounding and integer arithmetic.}
+\code{Min} and \code{Max} select finite real values; \code{Clamp} restricts a value to inclusive bounds, rejecting reversed bounds. These plans use binary64. \code{Floor}, \code{Ceil}, and \code{Trunc} round toward negative infinity, positive infinity, and zero, respectively, returning arbitrary-size integers. \code{Round} returns the nearest integer with ties away from zero: \code{Round(-2.5)} is \code{-3}, and \code{Round(2.5)} is \code{3}. All finite binary64 inputs are accepted; negative zero becomes integer zero. Precision lost by converting integer inputs to binary64 cannot be recovered. \code{Mod} uses exact integer arithmetic and the divisor's sign: \code{Mod(-7, 3)} is \code{2}, while \code{Mod(7, -3)} is \code{-2}. Zero divisors fail. \code{Gcd} and \code{Lcm} accept signed integers and return nonnegative results. \code{Gcd(0, 0)} is zero; either zero input makes the lcm zero. Doubling loops avoid floating division, but large operands increase the work. Additional exported types are \code{Nonzero\allowbreak{}Integer} and \code{Ordered\allowbreak{}Bounds}, a pair of finite reals in ascending order used internally by clamp. Equal bounds are allowed.
+
+\paragraph{Trigonometry.}
+\code{Sin}, \code{Cos}, and \code{Tan} take radians and return approximate binary64 values. Their exported input type \code{Trig\allowbreak{}Argument} accepts only the inclusive interval from -1,000,000 to 1,000,000 radians. Quadrant reduction uses \code{Pi} from the constants library and a three-part split of pi/2, followed by a Taylor recurrence on a small interval. Larger arguments are rejected because they require a different reduction method. For zero, sine and tangent are zero, and cosine is one. Tangent divides sine by cosine and is sensitive near odd multiples of pi/2. A binary64 approximation to pi/2 is not the exact pole and gives a large finite value. There is no tolerance-based pole rejection; a computed zero divisor or non-finite result raises an execution error. Correct rounding is not guaranteed.
+
+\paragraph{Hypotenuse, logarithms, statistics, and linear algebra.}
+\code{Hypot(x, y)} scales magnitudes before squaring, avoiding unnecessary overflow and underflow. \code{LogBase(x, base)} reuses natural logarithms; x must be positive, and the exported \code{Logarithm\allowbreak{}Base} type requires a positive base different from one. Bases below one are valid. \code{lib/statistics} exports \code{Mean}, \code{Median}, \code{Mode}, \code{Variance}, and \code{StdDev}. Each takes \code{Nonempty\allowbreak{}Numbers}, a nonempty list of finite reals, and returns one real. Variance and standard deviation are population statistics (divide by n); singletons give zero. Mode uses exact equality and returns the first encountered value on ties. Mean avoids raw-sum overflow; median sorts a copy; standard deviation scales deviations. Variance squares the deviation result and can overflow even when standard deviation fits. Rounding, cancellation, and underflow still apply. \code{lib/linear-algebra} exports \code{VectorAdd}, \code{DotProduct}, \code{MatrixAdd}, \code{Transpose}, and \code{MatrixMultiply} on real arrays. Shared symbolic dimensions enforce lengths and rectangular shapes. Multiplying m-by-n and n-by-p matrices returns m-by-p; transpose swaps the dimensions. Empty vectors have dot product zero. Empty matrix axes require known dimensions: \code{[[], []]} can be transposed, but \code{[]} alone leaves its width unknown. These plans preserve inputs and use ordinary binary64 arithmetic and loops; intermediate overflow is an error, and accumulation is not compensated.
+
+\paragraph{Constants and units.}
+The constants library includes 93 mathematical and 57 physical constant plans. Each has zero inputs and returns one binary64 value. The table's unit 1 means dimensionless. Physical values carry neither units nor measurement uncertainty at runtime. Measured constants return central estimates; truncated source values cannot gain precision. Most physical entries use CODATA 2022 values from the \href{https://physics.nist.gov/cuu/Constants/}{NIST constants database}, while alternative and cosmological values retain their named sources. Mathematical entries follow the \href{https://en.wikipedia.org/wiki/List_of_mathematical_constants}{list of mathematical constants}. \code{Brun\allowbreak{}Constant}, \code{Viswanath\allowbreak{}Constant} and \code{Embree\allowbreak{}Trefethen\allowbreak{}Constant} have shorter source precision. \code{Mills\allowbreak{}Constant} uses a value conditional on the Riemann hypothesis. \code{Chaitin\allowbreak{}Constant} is a specific machine-dependent finite prefix, not a universal halting probability. \code{Feigenbaum\allowbreak{}Alpha} is a positive magnitude; \code{Golden\allowbreak{}Angle} and \code{Magic\allowbreak{}Angle} use radians. \code{Logarithmic\allowbreak{}Capacity\allowbreak{}Unit\allowbreak{}Square} refers to a square, not a disk. Alternative cosmological and weak-mixing definitions have distinct plan names.
+
+The following generated reference lists every exported plan, its input and
+result types, and one representative call. Constant plans include their stored
+binary64 value and descriptive unit. The reference is generated from the
+bundled library sources and \code{library-examples.json}.
+
+\input{library-reference-eng}
+
+\newpage
+\section{Complete concrete-syntax reference}\label{chapter6}
+
+In \emph{Plankalkül 2027}, whitespace separates tokens and indentation is defined as four whitespaces as shown in the examples; however, it is not obligatory. Two forward slashes (\code{/\allowbreak{}/\allowbreak{}}) allow a user to write comments that are ignored when a program runs. Plans and register names are by definition case-sensitive.  The register names have the exact form \code{V}digits, \code{Z}digits, or \code{R}digits. Also important to note is that symbolic dimensions contain lowercase letters and statements have no terminator, and
+semicolons occur only between selections in an import declaration.
+
+The following extended Backus–Naur form (EBNF) is the complete implemented grammar. Braces in the grammar mean repetition and brackets mean an optional phrase; they are metalanguage, not source characters unless quoted.
+
+\begin{lstlisting}[style=console]
+template       ::= {import} {type-definition} declaration {declaration} EOF
+import         ::= "IMPORT" ["TYPE"] STRING "{" import-name
+                    {";" import-name} "}"
+import-name    ::= PLAN-NAME "=>" IDENTIFIER
+type-definition ::= "TYPE" TYPE-NAME "=" type
+                    ["WHERE" expression]
+declaration    ::= constant-plan | public-plan | private-plan | main-plan
+constant-plan  ::= "CONS" DECLARED-PLAN-NAME "(" ")" "=>" variable statement
+public-plan    ::= "FUNC" DECLARED-PLAN-NAME variable-list "=>" results statement
+private-plan   ::= "PLAN" DECLARED-PLAN-NAME variable-list "=>" results statement
+main-plan  ::= "MAIN" DECLARED-PLAN-NAME "(" ")" "=>" results statement
+results        ::= variable-list | variable
+DECLARED-PLAN-NAME ::= UPPERCASE-IDENTIFIER
+                     | "P" NUMBER {"." NUMBER}
+PLAN-NAME      ::= IDENTIFIER | "P" NUMBER {"." NUMBER}
+variable-list  ::= "(" [variable {"," variable}] ")"
+
+statement      ::= block | while | for | call | display
+                    | conditional | assignment | fin
+block          ::= "{" {statement} "}"
+while          ::= "W" block
+for            ::= "W0" "(" expression ")" statement
+                 | ("W1" | "W2") "(" expression ")"
+                    "=>" variable statement
+                 | ("W3" | "W4" | "W5") "(" expression
+                    "," expression ")" "=>" variable statement
+conditional    ::= expression "->" statement
+assignment     ::= expression "=>" variable
+call           ::= PLAN-NAME "(" [expression {"," expression}]
+                    ")" "=>" (variable-list | variable)
+display        ::= "DISPLAY" "(" expression ")"
+fin            ::= "FIN"
+
+expression     ::= disjunction
+disjunction    ::= conjunction {"|" conjunction}
+conjunction    ::= comparison {"&" comparison}
+comparison     ::= additive
+                    [("<" | ">" | "=" | "<=" | ">=" | "!=" | "IN")
+                    additive]
+additive       ::= product {("+" | "-") product}
+product        ::= unary {("*" | "/") unary}
+unary          ::= ("!" | "-") unary | primary
+primary        ::= NUMBER | FLOAT | "#t" | "#f"
+                    | STRING | type-check | length | array-construction
+                    | collection-literal
+                    | collection-operation | predicate-expression
+                    | variable | grouped-or-tuple
+grouped-or-tuple ::= "(" expression
+                        ["," expression {"," expression}] ")"
+length         ::= "N" "(" expression ")"
+array-construction ::= "ARRAY" "<" type ">" "(" expression ","
+                    expression {"," expression} ")"
+collection-literal ::= ("LIST" | "SET") "<" type ">"
+                    "(" [expression {"," expression}] ")"
+type-check     ::= ("IS_STRING" | "IS_BOOL" | "IS_FLOAT" | "IS_INTEGER")
+                   "(" expression ")"
+collection-operation ::= ("LENGTH" | "FIRST" | "LAST"
+                    | "MINIMUM" | "MAXIMUM") "(" expression ")"
+                    | "INSERT" "(" expression "," expression
+                    "," expression ")"
+                    | "CONCAT" "(" expression "," expression ")"
+predicate-expression ::= ("FORALL" | "EXISTS" | "SELECT_ONE"
+                    | "SELECT_ALL") "(" dimension "IN" expression
+                    ":" expression ")"
+
+variable       ::= register access {access} | dimension
+register       ::= ("R" | "V" | "Z") NUMBER
+dimension      ::= LOWERCASE-LETTER {LOWERCASE-LETTER}
+access         ::= "[" [expression] ":" type "]"
+type           ::= {dimension "*"} type-base
+type-base      ::= "i" | "u" | "b" | "f" | "c" | "s"
+                    | "X" [NUMBER] | BIT-VECTOR
+                    | TYPE-NAME
+                    | "(" type "," type {"," type} ")"
+                    | ("LIST" | "SET") "<" type ">"
+BIT-VECTOR     ::= POSITIVE-NUMBER ".0"
+
+NUMBER         ::= DIGIT {DIGIT}
+POSITIVE-NUMBER ::= NONZERO-DIGIT {DIGIT}
+FLOAT          ::= NUMBER "." NUMBER [EXPONENT]
+                    | NUMBER EXPONENT
+EXPONENT       ::= ("e" | "E") [("+" | "-")] NUMBER
+STRING         ::= "'" {STRING_UNESCAPED | ESCAPE} "'"
+COMMENT        ::= "//" {character except newline}
+ESCAPE         ::= "\\" ("\\" | "'" | '"' | "n" | "r"
+                            | "t" | "b" | "f" | "0")
+                    | "\\u" HEX-DIGIT HEX-DIGIT
+                            HEX-DIGIT HEX-DIGIT
+                    | "\\U" HEX-DIGIT HEX-DIGIT HEX-DIGIT
+                            HEX-DIGIT HEX-DIGIT HEX-DIGIT
+                            HEX-DIGIT HEX-DIGIT
+IDENTIFIER     ::= IDENTIFIER-START {IDENTIFIER-CONTINUE}
+IDENTIFIER-START ::= LETTER | "_"
+IDENTIFIER-CONTINUE ::= LETTER | DIGIT | "_"
+TYPE-NAME      ::= UPPERCASE-LETTER {IDENTIFIER-CONTINUE}
+UPPERCASE-IDENTIFIER ::= UPPERCASE-LETTER {IDENTIFIER-CONTINUE}
+STRING_UNESCAPED ::= supported non-emoji Unicode scalar except "'", "\\", or control characters
+HEX-DIGIT      ::= DIGIT | "a" | "b" | "c" | "d" | "e" | "f"
+                    | "A" | "B" | "C" | "D" | "E" | "F"
+DIGIT          ::= "0" | "1" | "2" | "3" | "4"
+                    | "5" | "6" | "7" | "8" | "9"
+NONZERO-DIGIT  ::= "1" | "2" | "3" | "4" | "5"
+                    | "6" | "7" | "8" | "9"
+\end{lstlisting}
+
+\code{LETTER} means a Unicode alphabetic character and
+\code{UPPERCASE-\allowbreak{}LETTER} is one such character with uppercase case.  Numeric literal digits themselves are ASCII.  The special dotted plan form is recognised only when a plan name begins with \code{P} followed by digits.
+
+Both sides of a decimal point are mandatory: \code{0.5} is valid, while
+\code{.5} and \code{1.} are not.  An exponent has at least one digit.  A leading minus is unary negation, not part of a literal.  Hexadecimal floats, digit separators, infinity, and NaN literals are unsupported. Converting a source literal outside the finite binary64 range is a \code{Parse\allowbreak{}Error}, not an infinity value.
+
+The escape set is \code{\textbackslash\textbackslash},
+\code{\textbackslash\textquotesingle{}}, \code{\textbackslash\textquotedbl{}}, \code{\textbackslash n},
+\code{\textbackslash r}, \code{\textbackslash t}, \code{\textbackslash b},
+\code{\textbackslash f}, and \code{\textbackslash 0}, plus exactly four-digit \code{\textbackslash u\allowbreak{}HHHH} and eight-digit
+\code{\textbackslash UHHHHHHHH}.  A character literal must decode to exactly one permitted scalar.  Literal newlines and unescaped control characters are invalid.
+
+
+\newpage
+\section{\emph{Plankalkül 2027} examples}\label{chapter7}
+
+\subsection{Printing supplied text}
+
+A plan can return text for the CLI to print after execution, or use \code{DISPLAY} for immediate output. Saving the following plan as \code{print-text.plkk} returns text:
+
+\begin{lstlisting}[style=plkk]
+FUNC PrintText(V0[:s]) => R0[:s] {
+    V0[:s] => R0[:s]
+}
+
+MAIN RunExample() => R0[:s] {
+    PrintText('text to display') => R0[:s]
+}
+\end{lstlisting}
+
+Its sole \code{s} input uses a single-quoted literal:
+
+\begin{lstlisting}[style=console]
+plankalkul print-text.plkk
+'text to display'
+\end{lstlisting}
+
+The quotes in the output expose the string representation; they are not part of the value.
+
+\subsection{Hello, World}
+
+The smallest text example combines a string and a character.  The CLI performs the actual output operation; the language plan returns a value through \code{R0}. If we save the complete plan as \code{hello-world.plkk}:
+
+\begin{lstlisting}[style=plkk]
+MAIN HelloWorld() => R0[:s] {
+    'Hello, World' + '!' => R0[:s]
+}
+\end{lstlisting}
+
+\begin{lstlisting}[style=console]
+plankalkul hello-world.plkk
+'Hello, World!'
+\end{lstlisting}
+
+\subsection{Factorial and definite assignment}
+
+The factorial example initialises its mutable accumulator before entering
+\code{W1}.  This matters statically because a loop may execute zero times; an accumulator initialised only in the loop body could not safely be read after it.
+
+\begin{lstlisting}[style=plkk]
+FUNC Factorial(V0[:i]) => R0[:i] {
+    1 => Z0[:i]
+    W1(V0[:i]) => index {
+        Z0[:i] * (index + 1) => Z0[:i]
+    }
+    Z0[:i] => R0[:i]
+}
+
+MAIN RunExample() => R0[:i] {
+    Factorial(6) => R0[:i]
+}
+\end{lstlisting}
+
+\begin{lstlisting}[style=console]
+plankalkul factorial.plkk
+720
+\end{lstlisting}
+
+Changing the program so that \code{Z0} is assigned only inside \code{W1} makes the final read a \code{Semantic\allowbreak{}Error}, before any input is executed.
+
+\subsection{Fixed-width data}
+
+The byte example preserves a raw pattern, exposes its low and high bits, and increments with eight-bit wraparound.  Saving it as \code{inspect-byte.plkk}:
+
+\begin{lstlisting}[style=plkk]
+FUNC InspectByte(V0[:8.0]) =>
+    (R0[:8.0], R1[:b], R2[:b], R3[:8.0]) {
+    V0[:8.0] => R0[:8.0]
+    V0[0:b] => R1[:b]
+    V0[7:b] => R2[:b]
+    V0[:8.0] + 1 => R3[:8.0]
+}
+
+MAIN RunExample() => (R0[:8.0], R1[:b], R2[:b], R3[:8.0]) {
+    InspectByte(129) => (R0[:8.0], R1[:b], R2[:b], R3[:8.0])
+}
+\end{lstlisting}
+
+For input \code{129}, the CLI outputs are \code{129}, \code{True},
+\code{True}, and \code{130}.  Inputs below zero or above \code{255} do not fit \code{8.0} and are rejected.
+
+\begin{lstlisting}[style=console]
+plankalkul inspect-byte.plkk
+129
+True
+True
+130
+\end{lstlisting}
+
+\subsection{Generic arrays and symbolic shapes}
+
+The following complete plan declares both inputs and the result as
+\code{m*n*X}.  The shared dimensions require equal row and column counts, while the generic \code{X} permits integer or floating-point elements so long as all uses are compatible.  Nested \code{W1} loops index corresponding elements and write directly into the default-constructed result matrix.
+
+\begin{lstlisting}[style=plkk]
+AddTwoMatrices(
+    V0[:m*n*X],
+    V1[:m*n*X]
+) => R0[:m*n*X] {
+    W1(m) => row {
+        W1(n) => column {
+            V0[row:n*X][column:X]
+                + V1[row:n*X][column:X] =>
+                R0[row:n*X][column:X]
+        }
+    }
+}
+\end{lstlisting}
+
+Saving the plan as \code{add-two-matrices.plkk} allows this execution:
+
+\begin{lstlisting}[style=console]
+plankalkul add-two-matrices.plkk \
+    "[[1, 2], [3, 4]], [[5, 6], [7, 8]]"
+[[6, 8], [10, 12]]
+\end{lstlisting}
+
+A ragged matrix or a second matrix with a different shape fails runtime
+dimension validation.  An empty outer array establishes \code{m = 0} without inventing a value for the unobservable inner dimension \code{n}.
+
+\subsection{Lists, sets, and predicates}
+
+This complete plan demonstrates dynamic construction, insertion,
+concatenation, quantification, unique selection, and set-valued filtering.  Saving it as \code{collection-summary.plkk}:
+
+\begin{lstlisting}[style=plkk]
+FUNC CollectionSummary(V0[:LIST<i>]) => (
+    R0[:u], R1[:LIST<i>], R2[:b], R3[:i], R4[:SET<i>]
+) {
+    LENGTH(V0[:LIST<i>]) => R0[:u]
+    CONCAT(
+        INSERT(V0[:LIST<i>], 1, 9),
+        LIST<i>(5, 6)
+    ) => R1[:LIST<i>]
+    FORALL(item IN V0[:LIST<i>]: item > 0) => R2[:b]
+    SELECT_ONE(item IN V0[:LIST<i>]: item = 2) => R3[:i]
+    SELECT_ALL(
+        item IN SET<i>(3, 1, 2, 3): item > 1
+    ) => R4[:SET<i>]
+}
+
+MAIN RunExample() => (R0[:u], R1[:LIST<i>], R2[:b], R3[:i], R4[:SET<i>]) {
+    CollectionSummary(LIST<i>(1, 2, 3, 4)) => (R0[:u], R1[:LIST<i>], R2[:b], R3[:i], R4[:SET<i>])
+}
+\end{lstlisting}
+
+\begin{lstlisting}[style=console]
+plankalkul collection-summary.plkk
+4
+[1, 9, 2, 3, 4, 5, 6]
+True
+2
+{2, 3}
+\end{lstlisting}
+
+The main plan constructs its input with \code{LIST<i>(1, 2, 3, 4)}.  Set results are printed in a deterministic order for stable CLI output, but that presentation order is not part of set semantics.
+
+\subsection{Importing Factorial}
+
+Using the earlier factorial plan \code{factorial.plkk}.  A second file can
+select and rename it without copying its source:
+
+\begin{lstlisting}[style=plkk]
+IMPORT 'factorial' { Factorial => ComputeFactorial }
+
+FUNC Main(V0[:i]) => R0[:i] {
+    ComputeFactorial(V0[:i]) => R0[:i]
+}
+
+MAIN RunExample() => R0[:i] {
+    Main(6) => R0[:i]
+}
+\end{lstlisting}
+
+\begin{lstlisting}[style=console]
+plankalkul main.plkk
+720
+\end{lstlisting}
+
+The bundled module examples additionally contain nested and diamond imports, and both diamond branches share one canonical \code{shared.plkk} module.
+
+\newpage
+\section{Intentional differences from historical Plankalkül}\label{chapter9}
+
+The next table summarises the most important distinctions.  The left column is a necessary synthesis of historical manuscripts, later accounts, and \emph{Plankalkül 2000} since these are not identical.  Where they differ, this project chooses one deterministic rule and documents it rather than claiming a unique original semantics.
+
+\begin{longtable}{@{}p{0.18\textwidth}p{0.35\textwidth}p{0.39\textwidth}@{}}
+\toprule
+Area & Historical or \emph{Plankalkül 2000} & \emph{Plankalkül 2027} \\
+\midrule
+\endfirsthead
+\toprule
+Area & Historical or \emph{Plankalkül 2000} & \emph{Plankalkül 2027} \\
+\midrule
+\endhead
+Source layout & Zuse used a two-dimensional \code{V/\allowbreak{}K/\allowbreak{}S} notation. \emph{Plankalkül 2000} linearised it with ASCII operators and square-bracket blocks. & Source is one-dimensional with inline annotations, braces, \code{=>}, \code{->}, \code{\&}, \code{|}, and \code{!}.  Indentation is stylistic. \\
+Files, modules, and calls & Historical programs comprised numbered plans such as \code{P1.1}.  Result references and a \emph{Randauszug} connected calls, arguments, and results.  Values were passed by value and plans were described as side-effect free; no equivalent of this filesystem module design was specified.
+& A case-sensitive \code{.plkk} module may contain unique named plans or dotted \code{P} numbers.  Calls are statements with copied values and isolated frames. Selective relative imports with required local names are modern, and only root declarations are host entry plans.  Recursion is rejected. \\
+Program interface & \code{V}, \code{Z}, and \code{R} identify inputs, intermediates, and results. & Complete \code{V} inputs are read-only, \code{Z} registers are mutable and implicit, and declared \code{R} results are write-only in source. Roles and definite assignment are statically enforced; optional host memory cannot initialise source locals. \\
+Types & The primitive historical value was a bit; \code{N.0} denoted $N$ bits, and numbers, arrays, tuples, user-defined types, and restrictions were structural bit-based types. Historical accounts also note the absence of a character type. & The modern core adds \code{b}, unbounded \code{i}, non-negative \code{u},
+finite binary64 \code{f}, exact \code{N.0}, recursive heterogeneous tuples, homogeneous arrays, named generics, Unicode-scalar \code{c}, and string \code{s}, plus homogeneous dynamic \code{LIST<T>} and \code{SET<T>} types. Capitalised structural aliases may add runtime-checked Boolean restrictions. \\
+Numeric representation & Historical numeric types admitted different widths and representations, including signed binary encodings. & \code{i} is unbounded, \code{u} is its non-negative refinement, and \code{f} is finite binary64. \code{N.0} arithmetic uses signed two's-complement interpretation, same-width
+results, modulo-$2^N$ wraparound, and division truncated toward zero. \\
+Text & Historical Plankalkül had no Unicode character and string model. & Text uses scalar-value indexing, rejects surrogates and Unicode 17 emoji, and performs no implicit normalisation. \\
+Arrays and dimensions & Historical structures and lists used richer structural type constructions. & Runtime arrays are rectangular nested lists with symbolic dimensions inferred from values.  Operations statically unify corresponding dimensions; empty arrays establish only observable dimensions, and negative indexes are rejected. \\
+Lists, sets, and predicates & Zuse distinguished duplicate-preserving sequences from duplicate-free sets and described membership, quantification, unique selection, and filtered set or sequence construction. & Explicit \code{LIST<T>} and \code{SET<T>} types use ASCII \code{IN}, \code{FORALL}, \code{EXISTS}, \code{SELECT\_\allowbreak{}ONE}, and \code{SELECT\_\allowbreak{}ALL} with lexical predicate bindings. \\
+Conditions & Zuse used a special guarded-command arrow and two-dimensional logical notation. & \code{condition -> statement} is deterministic, requires \code{b}, and has no direct \code{else}; complementary guards can express it. \\
+Boolean operators & Conjunction, disjunction, and negation are logical operations on bits. & \code{\&}, \code{|}, and \code{!} operate on \code{b}. Binary Boolean operators are strict rather than short-circuiting. \\
+Comparisons & Historical sources define structural equality and numeric ordering. & \code{=} and \code{!=} recursively compare compatible scalars, tuples, arrays, lists, and sets.  Ordering requires numeric scalars or matching text types. Mixed integer/binary64 comparison preserves exact integer comparison behaviour;
+scalar bit vectors use signed interpretation against \code{i} or \code{u}. \\
+Length \code{N} & Historical \code{N(L)} counts list elements; \emph{Plankalkül 2000} describes component count. & \code{N(value)} accepts an array, string, list, or set, returns its outermost or collection length, and has non-negative type \code{u}. \\
+Repetition and termination & Historical sources distinguish \code{W0} through \code{W5}, use a separate loop-variable notation, and describe several \code{FIN} forms; accounts differ in guarded scheduling. & Numbered loops retain the historical half-open range patterns but bind explicit lexical names; \code{W1}/\code{W2} also traverse array, string, or dynamic-list snapshots. Guarded \code{W} uses deterministic full sweeps and \code{FIN} exits the nearest \code{W}. \\
+Results and I/O & Historical plans and machines used their own call and output conventions. & Declared \code{R} values are returned through Python and printed by the CLI.  Missing assignments retain typed scalar, tuple, rectangular-array, or empty dynamic-collection defaults.  The modern \code{DISPLAY} statement emits output during execution. \\
+CLI input & Historical Plankalkül did not define a contemporary shell argument syntax. & The CLI executes zero-input main plans in source order. Public plan arguments are supplied in source calls or through Python. \\
+\bottomrule
+\end{longtable}
+
+These choices are not all movements away from Plankalkül. Fixed-width structures, explicit input/intermediate/result roles, value-oriented plans, structural data, and value-to-target assignment deliberately preserve ideas that make the historical language distinctive. The modernisation mainly makes those ideas executable, testable, and convenient for a modern audience.
+
+
+\subsection{Guarded repetition and \code{FIN}}
+
+Descriptions of historical guarded repetition are not perfectly uniform.
+Rojas and collaborators describe a run of the block in which statements execute according to their guards. Bruines formalises a scheduler that executes the lowest-numbered true guard and then restarts. This implementation selects a deterministic full sweep: top-level guards are evaluated from first to last, every true clause executes, mutations from earlier clauses affect later guards, and repetition stops after a sweep in which no guard was true.
+
+Historical uses of \code{FIN} also vary.  Bruines describes termination of a \code{W} while Giloi discusses plan exit and a restart form written \code{FIN}$^2$, for last \emph{Plankalkül 2000} includes numbered forms. \emph{Plankalkül 2027} \code{FIN} has exactly one structured meaning: it immediately exits the nearest enclosing guarded \code{W}. It cannot exit a complete plan, restart execution, or name a target. A nested \code{W} catches its own \code{FIN}, making the construct analogous to a lexically scoped \code{break}.
+
+\subsection{Structured iteration}
+
+Historical sources distinguish \code{W0} through \code{W5} and use separate loop variables such as $i$ and $i_0$. \emph{Plankalkül 2027} implementation preserves their hidden, ascending, descending, bounded, and automatically directed half-open ranges. It modernises binding syntax: \code{=> name} introduces a read-only lexical name, and nested loops may shadow it without corrupting the outer value. An explicitly typed mutable \code{Z} target is also accepted as normal mutable storage.
+
+Direct forward and reverse traversal of arrays, strings, and dynamic lists by \code{W1} and \code{W2} is an extension, not a claim about the historical numbered forms. Traversal snapshots its source on entry; unordered sets and heterogeneous tuples are rejected. Negative counts are errors, fixed direction loops with incompatible endpoint order are empty, and \code{FIN} continues to apply only to guarded \code{W}, not to numbered loops.
+
+
+\subsection{Lists, sets, and predicates}
+
+The duplicate-preserving sequence and duplicate-free set distinction follows historical descriptions. Membership, universal and existential
+quantification, unique selection, and filtered set or sequence construction also retain their mathematical meanings. Their form is deliberately where typed literals are \code{LIST<T>(...)} and \code{SET<T>(...)}, while predicates use \code{FORALL(x IN values: condition)} and related ASCII names.
+
+Predicate variables are read-only lexical bindings. \code{SELECT\_\allowbreak{}ALL} preserves the source collection kind, thereby covering both the historical set-producing and sequence-producing selection forms. \code{SELECT\_\allowbreak{}ONE} requires exactly one matching occurrence, so zero or multiple matches fail and
+equal duplicate list entries remain separate candidates. Empty universal
+quantification is true and empty existential quantification is false. Sets are finite, unordered, and limited to hashable scalar or tuple elements. Named endpoint, extremum, insertion, and concatenation operations return new values rather than changing their inputs.
+
+\subsection{Type-system decisions}
+
+The type system intentionally combines historical structural ideas with modern static safety. The unbounded \code{u} refinement is not a historical word representation; exact-width storage remains the role of \code{N.0}. Definite assignment is conservative across guards and loops and accepts a \code{Z} read only when every statically represented path initialises the complete register first. \emph{Plankalkül 2027} keeps explicit plan and register annotations instead of adopting whole-program type inference, while inferring local expressions, generic substitutions, tuple-literal structure, capabilities, and shape equalities.
+
+Unicode text, tuples, arrays, finite binary64, shape-constraint solving, and the data-flow rules are all modern implementation semantics. They must not be read backwards as claims about Zuse's manuscripts.
+
+Zuse's system included user-defined structural constructions and restrictions, but \emph{Plankalkül 2027} gives them the linear syntax
+\code{TYPE Name = T WHERE predicate}.  The implicit read-only \code{value} binding, Boolean static check, runtime boundary checks, capitalised naming rule, preserved diagnostic aliases, cycle rejection, and selective \code{IMPORT TYPE} visibility are \emph{Plankalkül 2027} developers decisions. Filesystem visibility and CLI enforcement boundaries are not historical claims. Aliases remain structural rather than introducing nominal object identity.
+
+\subsection{Conventions}
+
+A \code{.plkk} file is a template. \code{CONS} defines a constant plan,
+\code{FUNC} a public plan, \code{PLAN} a private plan, and \code{MAIN} a main plan. These are repository terms; historical descriptions retain their use of "plan" or "program". The loader's use of \emph{module} for an imported template is likewise a modern technical convention.
+
+Constant plans use an empty parameter list, such as \code{CONS Pi() => R0[:f] \{ ... \}}, while their values are referenced by a bare name such as \code{Pi}. Declared plan names must begin with a Unicode uppercase letter; historical dotted identifiers such as \code{P1.1} remain valid. Capitalisation is a modern readability rule, not a historical requirement. Local aliases introduced by \code{IMPORT} may begin with either lowercase or uppercase letters because they are bindings, not declarations.
+
+\subsection{Standard library conventions}
+
+The standard libraries available are a modern implementation for \emph{Plankalkül 2027}, historical Plankalkül did not define the packaged \code{lib/...} modules, their named public plans, or this collection of sorting, string, set, geometry, mathematics, statistics, linear-algebra, and physical-constant APIs. Generic \code{LIST<X>} and \code{SET<X>} interfaces, Unicode-string behaviour, binary64 numerical algorithms, and the rule that library plans return new values without changing their inputs are repository contracts.
+
+The sorting plans use conventional modern algorithms over ordered numbers or strings. \code{StalinSort} is explicitly a modern filtering novelty rather than a historical or permutation sort. Geometry formulas, statistical conventions, matrix operations, approximation bounds, rounding rules, and tabulated constants document this implementation; their inclusion documents this implementation without implying historical origin.
+
+\subsection{Command-line design}
+The CLI is a modern host interface. It executes zero-input main plans in source order and prints their outputs. FUNC inputs are supplied in source calls or through the Python API. This is not historical Plankalkül notation.
+
+\subsection{Modules and cross-file imports}
+
+The module system is a modern host and distribution facility.  Its selective \code{IMPORT \textquotesingle{}path\textquotesingle{} \{ Plan => Alias \}} syntax, canonical filesystem identity, configured security root, symbolic-link containment, per-load cache, cycle diagnostics, and root-only entry plans are repository rules rather than historical notation.  Imports are not re-exported.
+
+\newpage
+\section{Errors and diagnostics}\label{chapter-errors}
+
+All public errors derive from \code{PlankalkulError}. The parser reports
+lexical and grammatical failures as \code{ParseError}, with one-based line and
+column positions. \code{SemanticError} reports invalid declarations or
+operations that can be rejected before execution. \code{ExecutionError}
+reports failures that depend on runtime values. \code{ModuleError} reports
+loading and linking failures. The command-line interface prints
+\code{PLANKALKUL ERROR: <message>} as standard error and exits with status 2.
+
+Typical semantic errors include invalid register roles, incomplete or
+duplicate interface registers, reads before definite assignment, inconsistent
+annotations, incompatible operands, non-Boolean conditions, invalid loop
+targets, unknown plans, incompatible call signatures, and recursive calls.
+These checks run before a plan executes.
+
+Runtime errors include incorrect input counts or values, uninitialized
+registers, invalid indexes, conflicting dimension sizes, negative values for
+\code{u}, out-of-range bit-vector values or indexes, non-finite floating-point
+results, invalid loop bounds, unsupported text scalars, empty partial
+collection operations, non-unique \code{SELECT\_ONE}, and invalid insertion
+indexes.
+
+Module errors cover missing or inaccessible files, invalid extensions or
+paths, invalid UTF-8, malformed imported templates, missing exports, name
+collisions, unknown calls, and import cycles. Nested diagnostics retain the
+importing module, path, source location, selected names, and upstream import
+context.
+
+\newpage
+\section{Limitations and future work}\label{chapter10}
+
+The current implementation intentionally or temporarily omits recursive calls, grapheme-aware text, automatic Unicode normalisation, interactive input statements, and the original two-dimensional notation. It also omits implicit historical loop-variable notation, plan-exiting or restarting \code{FIN}$^2$, and numbered termination targets. Emoji and non-finite floating-point values are deliberate exclusions, not pending accidental gaps. Planned work now concentrates on the additional tooling and distribution work listed in the roadmap.
+
+
+\newpage
+\begin{thebibliography}{9}
+
+\bibitem{giloi1997}
+Wolfgang K. Giloi.
+\newblock Konrad Zuse's Plankalkül: The First High-Level, ``non von Neumann''
+Programming Language.
+\newblock \emph{IEEE Annals of the History of Computing}, 19(2):17--24, 1997.
+
+\bibitem{rojas2000}
+Raúl Rojas, Cüneyt Göktekin, Gerald Friedland, and Mike Krüger.
+\newblock \emph{Plankalkül: The First High-Level Programming Language and Its
+Implementation}.
+\newblock Technical Report B-3/2000, Freie Universität Berlin, 2000.
+\newblock \url{https://doi.org/10.17169/refubium-21925}.
+
+\bibitem{bruines2010}
+Bram Bruines.
+\newblock \emph{Plankalkül}.
+\newblock Bachelor's thesis, Radboud University Nijmegen, 2010.
+\newblock \url{https://www.cs.ru.nl/bachelors-theses/2010/Bram_Bruines___0213837___Plankalkul.pdf}.
+
+\bibitem{rojas2023}
+Raúl Rojas.
+\newblock \emph{Konrad Zuse's Early Computers: The Quest for the Computer in
+Germany}.
+\newblock Springer, 2023, especially Chapter~10.
+
+\end{thebibliography}
+
+\end{document}

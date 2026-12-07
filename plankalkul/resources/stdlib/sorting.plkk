@@ -1,0 +1,316 @@
+//*** Module for sorting algorithms. ***//
+
+TYPE CountingRange = i WHERE value >= 1 & value <= 1000000
+TYPE NonNegativeInteger = i WHERE value >= 0
+
+// BubbleSort compares neighboring elements and swaps them if they are in the
+// wrong order. The pass is repeated until the list is sorted.
+FUNC BubbleSort(V0[:LIST<X>]) => R0[:LIST<X>] {
+    // Create a working copy because V0 is read-only.
+    V0[:LIST<X>] => Z0[:LIST<X>]
+    // To start the first pass and repeat whenever a pass makes a swap.
+    #t => Z1[:b]
+
+    W {
+        Z1[:b] -> {
+            // Set Z1 to False in case there is no need for swaps.
+            #f => Z1[:b]
+            // To visit each neighboring pair.
+            W3(1, LENGTH(Z0[:LIST<X>])) => index {
+                // If Z0[index-1] is > Z0[index] then -> {...}
+                (Z0[index-1 :X] > Z0[index :X]) -> {
+                    // Save the smallest element into Z2.
+                    Z0[index :X] => Z2[:X]
+                    // Swap the two elements.
+                    Z0[index-1 :X] => Z0[index :X]
+                    Z2[:X] => Z0[index-1 :X]
+                    // Set Z1 to True as another pass is needed.
+                    #t => Z1[:b]
+                }
+            }
+        }
+    }
+    Z0[:LIST<X>] => R0[:LIST<X>]
+}
+
+// SelectionSort selects the smallest remaining element for each position.
+FUNC SelectionSort(V0[:LIST<X>]) => R0[:LIST<X>] {
+    V0[:LIST<X>] => Z0[:LIST<X>]
+    W3(0, LENGTH(Z0[:LIST<X>])) => index {
+        index => Z1[:i]
+        W3(index + 1, LENGTH(Z0[:LIST<X>])) => candidate {
+            (Z0[candidate :X] < Z0[Z1[:i] :X]) -> { candidate => Z1[:i] }
+        }
+        (Z1[:i] != index) -> {
+            Z0[index :X] => Z2[:X]
+            Z0[Z1[:i] :X] => Z0[index :X]
+            Z2[:X] => Z0[Z1[:i] :X]
+        }
+    }
+    Z0[:LIST<X>] => R0[:LIST<X>]
+}
+
+// InsertionSort inserts each element into the sorted prefix. Equal elements
+// are not shifted, so their original order is preserved.
+FUNC InsertionSort(V0[:LIST<X>]) => R0[:LIST<X>] {
+    V0[:LIST<X>] => Z0[:LIST<X>]
+    W3(1, LENGTH(Z0[:LIST<X>])) => index {
+        Z0[index :X] => Z1[:X]
+        index => Z2[:i]
+        W {
+            (Z2[:i] = 0) -> FIN
+            (Z2[:i] > 0) -> {
+                (Z0[Z2[:i] - 1 :X] <= Z1[:X]) -> FIN
+                (Z0[Z2[:i] - 1 :X] > Z1[:X]) -> {
+                    Z0[Z2[:i] - 1 :X] => Z0[Z2[:i] :X]
+                    Z2[:i] - 1 => Z2[:i]
+                }
+            }
+        }
+        Z1[:X] => Z0[Z2[:i] :X]
+    }
+    Z0[:LIST<X>] => R0[:LIST<X>]
+}
+
+// HeapSort builds a max heap, then repeatedly moves its largest element to the
+// end. Sift-down is iterative because recursive plan calls are unsupported.
+FUNC HeapSort(V0[:LIST<X>]) => R0[:LIST<X>] {
+    V0[:LIST<X>] => Z0[:LIST<X>]
+    LENGTH(Z0[:LIST<X>]) => Z1[:i]
+
+    // Sift every position from right to left. Leaves terminate immediately;
+    // this avoids needing integer floor division to find the last parent.
+    W3(0, Z1[:i]) => offset {
+        Z1[:i] - 1 - offset => Z2[:i]
+        Z2[:i] * 2 + 1 => Z3[:i]
+        W {
+            (Z3[:i] >= Z1[:i]) -> FIN
+            (Z3[:i] < Z1[:i]) -> {
+                Z3[:i] => Z4[:i]
+                Z3[:i] + 1 => Z5[:i]
+                (Z5[:i] < Z1[:i]) -> {
+                    (Z0[Z5[:i] :X] > Z0[Z4[:i] :X]) -> { Z5[:i] => Z4[:i] }
+                }
+                (Z0[Z2[:i] :X] >= Z0[Z4[:i] :X]) -> FIN
+                Z0[Z2[:i] :X] => Z6[:X]
+                Z0[Z4[:i] :X] => Z0[Z2[:i] :X]
+                Z6[:X] => Z0[Z4[:i] :X]
+                Z4[:i] => Z2[:i]
+                Z2[:i] * 2 + 1 => Z3[:i]
+            }
+        }
+    }
+
+    // Shrink the heap from the right, leaving the extracted suffix sorted.
+    W3(1, Z1[:i]) => offset {
+        Z1[:i] - offset => Z7[:i]
+        Z0[0 :X] => Z6[:X]
+        Z0[Z7[:i] :X] => Z0[0 :X]
+        Z6[:X] => Z0[Z7[:i] :X]
+        0 => Z2[:i]
+        1 => Z3[:i]
+        W {
+            (Z3[:i] >= Z7[:i]) -> FIN
+            (Z3[:i] < Z7[:i]) -> {
+                Z3[:i] => Z4[:i]
+                Z3[:i] + 1 => Z5[:i]
+                (Z5[:i] < Z7[:i]) -> {
+                    (Z0[Z5[:i] :X] > Z0[Z4[:i] :X]) -> { Z5[:i] => Z4[:i] }
+                }
+                (Z0[Z2[:i] :X] >= Z0[Z4[:i] :X]) -> FIN
+                Z0[Z2[:i] :X] => Z6[:X]
+                Z0[Z4[:i] :X] => Z0[Z2[:i] :X]
+                Z6[:X] => Z0[Z4[:i] :X]
+                Z4[:i] => Z2[:i]
+                Z2[:i] * 2 + 1 => Z3[:i]
+            }
+        }
+    }
+    Z0[:LIST<X>] => R0[:LIST<X>]
+}
+
+// Iteratively merge adjacent runs of widths 1, 2, 4, ... .
+FUNC MergeSort(V0[:LIST<X>]) => R0[:LIST<X>] {
+    V0[:LIST<X>] => Z0[:LIST<X>]
+    V0[:LIST<X>] => Z1[:LIST<X>]
+    LENGTH(Z0[:LIST<X>]) => Z2[:i]
+    1 => Z3[:i]
+    W {
+        (Z3[:i] >= Z2[:i]) -> FIN
+        (Z3[:i] < Z2[:i]) -> {
+            0 => Z4[:i]
+            W {
+                (Z4[:i] >= Z2[:i]) -> FIN
+                (Z4[:i] < Z2[:i]) -> {
+                    Z4[:i] + Z3[:i] => Z5[:i]
+                    (Z5[:i] > Z2[:i]) -> { Z2[:i] => Z5[:i] }
+                    Z4[:i] + Z3[:i] * 2 => Z6[:i]
+                    (Z6[:i] > Z2[:i]) -> { Z2[:i] => Z6[:i] }
+                    Z4[:i] => Z7[:i]
+                    Z5[:i] => Z8[:i]
+                    Z4[:i] => Z9[:i]
+                    W {
+                        (Z9[:i] >= Z6[:i]) -> FIN
+                        (Z9[:i] < Z6[:i]) -> {
+                            #f => Z10[:b]
+                            (Z7[:i] >= Z5[:i]) -> {
+                                Z0[Z8[:i] :X] => Z1[Z9[:i] :X]
+                                Z8[:i] + 1 => Z8[:i]
+                                #t => Z10[:b]
+                            }
+                            (!Z10[:b] & Z7[:i] < Z5[:i]) -> {
+                                (Z8[:i] >= Z6[:i]) -> {
+                                    Z0[Z7[:i] :X] => Z1[Z9[:i] :X]
+                                    Z7[:i] + 1 => Z7[:i]
+                                    #t => Z10[:b]
+                                }
+                                (!Z10[:b] & Z8[:i] < Z6[:i]) -> {
+                                    (Z0[Z7[:i] :X] <= Z0[Z8[:i] :X]) -> {
+                                        Z0[Z7[:i] :X] => Z1[Z9[:i] :X]
+                                        Z7[:i] + 1 => Z7[:i]
+                                        #t => Z10[:b]
+                                    }
+                                    (!Z10[:b] & Z0[Z7[:i] :X] > Z0[Z8[:i] :X]) -> {
+                                        Z0[Z8[:i] :X] => Z1[Z9[:i] :X]
+                                        Z8[:i] + 1 => Z8[:i]
+                                        #t => Z10[:b]
+                                    }
+                                }
+                            }
+                            Z9[:i] + 1 => Z9[:i]
+                        }
+                    }
+                    Z6[:i] => Z4[:i]
+                }
+            }
+            Z1[:LIST<X>] => Z0[:LIST<X>]
+            Z3[:i] * 2 => Z3[:i]
+        }
+    }
+    Z0[:LIST<X>] => R0[:LIST<X>]
+}
+
+// Use parallel lists as an explicit stack of inclusive index ranges.
+FUNC QuickSort(V0[:LIST<X>]) => R0[:LIST<X>] {
+    V0[:LIST<X>] => Z0[:LIST<X>]
+    LENGTH(Z0[:LIST<X>]) => Z1[:i]
+    LIST<i>() => Z2[:LIST<i>]
+    LIST<i>() => Z3[:LIST<i>]
+    W3(0, Z1[:i]) => index {
+        CONCAT(Z2[:LIST<i>], LIST<i>(0)) => Z2[:LIST<i>]
+        CONCAT(Z3[:LIST<i>], LIST<i>(0)) => Z3[:LIST<i>]
+    }
+    0 => Z4[:i]
+    (Z1[:i] > 1) -> {
+        0 => Z2[0 :i]
+        Z1[:i] - 1 => Z3[0 :i]
+        1 => Z4[:i]
+    }
+    W {
+        (Z4[:i] = 0) -> FIN
+        (Z4[:i] > 0) -> {
+            Z4[:i] - 1 => Z4[:i]
+            Z2[Z4[:i] :i] => Z5[:i]
+            Z3[Z4[:i] :i] => Z6[:i]
+            Z0[Z6[:i] :X] => Z7[:X]
+            Z5[:i] => Z8[:i]
+            W3(Z5[:i], Z6[:i]) => scan {
+                (Z0[scan :X] <= Z7[:X]) -> {
+                    Z0[Z8[:i] :X] => Z9[:X]
+                    Z0[scan :X] => Z0[Z8[:i] :X]
+                    Z9[:X] => Z0[scan :X]
+                    Z8[:i] + 1 => Z8[:i]
+                }
+            }
+            Z0[Z8[:i] :X] => Z9[:X]
+            Z0[Z6[:i] :X] => Z0[Z8[:i] :X]
+            Z9[:X] => Z0[Z6[:i] :X]
+            (Z5[:i] < Z8[:i] - 1) -> {
+                Z5[:i] => Z2[Z4[:i] :i]
+                Z8[:i] - 1 => Z3[Z4[:i] :i]
+                Z4[:i] + 1 => Z4[:i]
+            }
+            (Z8[:i] + 1 < Z6[:i]) -> {
+                Z8[:i] + 1 => Z2[Z4[:i] :i]
+                Z6[:i] => Z3[Z4[:i] :i]
+                Z4[:i] + 1 => Z4[:i]
+            }
+        }
+    }
+    Z0[:LIST<X>] => R0[:LIST<X>]
+}
+
+// Offset signed values by the minimum and reject ranges over one million.
+FUNC CountingSort(V0[:LIST<i>]) => R0[:LIST<i>] {
+    LIST<i>() => Z0[:LIST<i>]
+    (LENGTH(V0[:LIST<i>]) > 0) -> {
+        MINIMUM(V0[:LIST<i>]) => Z1[:i]
+        MAXIMUM(V0[:LIST<i>]) => Z2[:i]
+        Z2[:i] - Z1[:i] + 1 => Z3[:CountingRange]
+        LIST<i>() => Z4[:LIST<i>]
+        W3(0, Z3[:CountingRange]) => index {
+            CONCAT(Z4[:LIST<i>], LIST<i>(0)) => Z4[:LIST<i>]
+        }
+        W1(V0[:LIST<i>]) => value {
+            Z4[value - Z1[:i] :i] + 1 => Z4[value - Z1[:i] :i]
+        }
+        W3(0, Z3[:CountingRange]) => offset {
+            W3(0, Z4[offset :i]) => occurrence {
+                CONCAT(Z0[:LIST<i>], LIST<i>(offset + Z1[:i])) => Z0[:LIST<i>]
+            }
+        }
+    }
+    Z0[:LIST<i>] => R0[:LIST<i>]
+}
+
+// Perform stable binary digit passes; subtraction extracts bits exactly.
+FUNC RadixSort(V0[:LIST<i>]) => R0[:LIST<i>] {
+    V0[:LIST<i>] => Z0[:LIST<i>]
+    0 => Z1[:i]
+    W1(Z0[:LIST<i>]) => value {
+        value => Z2[:NonNegativeInteger]
+        (value > Z1[:i]) -> { value => Z1[:i] }
+    }
+    1 => Z3[:i]
+    W {
+        (Z3[:i] > Z1[:i]) -> FIN
+        (Z3[:i] <= Z1[:i]) -> {
+            LIST<i>() => Z4[:LIST<i>]
+            LIST<i>() => Z5[:LIST<i>]
+            W1(Z0[:LIST<i>]) => value {
+                value => Z6[:i]
+                #f => Z7[:b]
+                W {
+                    (Z6[:i] < Z3[:i]) -> FIN
+                    (Z6[:i] >= Z3[:i]) -> {
+                        Z6[:i] - Z3[:i] => Z6[:i]
+                        !Z7[:b] => Z7[:b]
+                    }
+                }
+                Z7[:b] -> { CONCAT(Z5[:LIST<i>], LIST<i>(value)) => Z5[:LIST<i>] }
+                !Z7[:b] -> { CONCAT(Z4[:LIST<i>], LIST<i>(value)) => Z4[:LIST<i>] }
+            }
+            CONCAT(Z4[:LIST<i>], Z5[:LIST<i>]) => Z0[:LIST<i>]
+            Z3[:i] * 2 => Z3[:i]
+        }
+    }
+    Z0[:LIST<i>] => R0[:LIST<i>]
+}
+
+// Keep a nondecreasing subsequence by discarding values below the last kept value.
+// This is a filter, not a sort that preserves every input element.
+FUNC StalinSort(V0[:LIST<X>]) => R0[:LIST<X>] {
+    LIST<X>() => Z0[:LIST<X>]
+    // Seed the last kept value only when a first item exists.
+    N(V0[:LIST<X>]) > 0 -> {
+        FIRST(V0[:LIST<X>]) => Z1[:X]
+        W1(V0[:LIST<X>]) => value {
+            // The first item compares equal to itself and is kept once.
+            value >= Z1[:X] -> {
+                CONCAT(Z0[:LIST<X>], LIST<X>(value)) => Z0[:LIST<X>]
+                value => Z1[:X]
+            }
+        }
+    }
+    Z0[:LIST<X>] => R0[:LIST<X>]
+}

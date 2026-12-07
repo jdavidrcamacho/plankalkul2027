@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plankalkul2027"
+version = "0.12.9"
+description = "Plankalkül 2027: A parser and interpreter for a flattened Plankalkül notation"
+readme = "README.md"
+requires-python = ">=3.10,<4.0"
+dependencies = ["regex==2026.7.19"]
+
+[project.scripts]
+plankalkul = "plankalkul.cli:main"
+
+[tool.poetry]
+packages = [{include = "plankalkul"}]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["plankalkul*"]
+
+[tool.setuptools.package-data]
+plankalkul = ["grammar.ebnf", "resources/**/*.plkk"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = [
+    "--cov=plankalkul",
+    "--cov-branch",
+    "--cov-report=term-missing",
+]
+
+[tool.black]
+target-version = ["py310"]
+
+[tool.isort]
+profile = "black"
+
+[tool.mypy]
+python_version = "3.10"
+check_untyped_defs = true
+warn_unused_configs = true
+
+[tool.pydocstyle]
+convention = "google"
+
+[dependency-groups]
+dev = [
+    "pytest (>=9.1.1,<10.0.0)",
+    "pytest-cov (>=7.1.0,<8.0.0)",
+    "black (>=26.5.1,<27.0.0)",
+    "isort (>=8.0.1,<9.0.0)",
+    "flake8 (>=7.3.0,<8.0.0)",
+    "mypy (>=2.3.0,<3.0.0)",
+    "pydocstyle (>=6.3.0,<7.0.0)",
+    "types-regex (>=2026.7.19.20260720,<2027.0.0.0)",
+]

@@ -1,0 +1,1408 @@
+[
+  {
+    "module": "lists",
+    "plan": "MinList",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Smallest element; empty input is an error.",
+    "inputs": [
+      [
+        3,
+        1,
+        2
+      ]
+    ],
+    "expected": 1
+  },
+  {
+    "module": "lists",
+    "plan": "MaxList",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Largest element; empty input is an error.",
+    "inputs": [
+      [
+        "pear",
+        "apple"
+      ]
+    ],
+    "expected": "pear"
+  },
+  {
+    "module": "lists",
+    "plan": "SumList",
+    "parameters_en": [
+      "numbers"
+    ],
+    "description_en": "Numeric sum; empty input returns 0.0.",
+    "inputs": [
+      [
+        1.5,
+        2.5
+      ]
+    ],
+    "expected": 4.0
+  },
+  {
+    "module": "lists",
+    "plan": "LengthList",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Number of elements, including duplicates.",
+    "inputs": [
+      [
+        "a",
+        "b",
+        "a"
+      ]
+    ],
+    "expected": 3
+  },
+  {
+    "module": "lists",
+    "plan": "RevertList",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "New list in reverse order.",
+    "inputs": [
+      [
+        1,
+        2,
+        3
+      ]
+    ],
+    "expected": [
+      3,
+      2,
+      1
+    ]
+  },
+  {
+    "module": "lists",
+    "plan": "SliceList",
+    "parameters_en": [
+      "items",
+      "start index",
+      "end index"
+    ],
+    "description_en": "Inclusive zero-based slice; reversed bounds return an empty list; accessed positions must exist.",
+    "inputs": [
+      [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      1,
+      2
+    ],
+    "expected": [
+      "b",
+      "c"
+    ]
+  },
+  {
+    "module": "lists",
+    "plan": "SearchList",
+    "parameters_en": [
+      "items",
+      "target"
+    ],
+    "description_en": "First zero-based position, or -1 if absent; exact equality.",
+    "inputs": [
+      [
+        "a",
+        "b",
+        "a"
+      ],
+      "a"
+    ],
+    "expected": 0
+  },
+  {
+    "module": "lists",
+    "plan": "DeduplicateList",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Keep the first occurrence of each value in original order; exact equality.",
+    "inputs": [
+      [
+        3,
+        1,
+        3,
+        2,
+        1
+      ]
+    ],
+    "expected": [
+      3,
+      1,
+      2
+    ]
+  },
+  {
+    "module": "lists",
+    "plan": "SortList",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Ascending numeric or string list; calls InsertionSort and preserves duplicates.",
+    "inputs": [
+      [
+        "pear",
+        "apple",
+        "pear"
+      ]
+    ],
+    "expected": [
+      "apple",
+      "pear",
+      "pear"
+    ]
+  },
+  {
+    "module": "sorting",
+    "plan": "BubbleSort",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Stable ascending sort; preserves all elements and leaves the input unchanged.",
+    "inputs": [
+      [
+        3,
+        1,
+        2,
+        1
+      ]
+    ],
+    "expected": [
+      1,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "module": "sorting",
+    "plan": "SelectionSort",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Ascending selection sort; preserves all elements and leaves the input unchanged.",
+    "inputs": [
+      [
+        4,
+        1,
+        3,
+        1,
+        2
+      ]
+    ],
+    "expected": [
+      1,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  {
+    "module": "sorting",
+    "plan": "InsertionSort",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Stable ascending insertion sort; preserves all elements and leaves the input unchanged.",
+    "inputs": [
+      [
+        4,
+        1,
+        3,
+        1,
+        2
+      ]
+    ],
+    "expected": [
+      1,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  {
+    "module": "sorting",
+    "plan": "HeapSort",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Ascending heap sort with iterative sift-down; preserves all elements and leaves the input unchanged.",
+    "inputs": [
+      [
+        4,
+        1,
+        3,
+        1,
+        2
+      ]
+    ],
+    "expected": [
+      1,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  {
+    "module": "sorting",
+    "plan": "StalinSort",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Keep the first item and subsequent items at least as large as the last kept item. Discards others; not a permutation sort.",
+    "inputs": [
+      [
+        1,
+        3,
+        2,
+        4
+      ]
+    ],
+    "expected": [
+      1,
+      3,
+      4
+    ]
+  },
+  {
+    "module": "sorting",
+    "plan": "MergeSort",
+    "parameters_en": ["items"],
+    "description_en": "Stable ascending bottom-up merge sort; preserves all elements and leaves the input unchanged.",
+    "inputs": [[4, 1, 3, 1, 2]],
+    "expected": [1, 1, 2, 3, 4]
+  },
+  {
+    "module": "sorting",
+    "plan": "QuickSort",
+    "parameters_en": ["items"],
+    "description_en": "Ascending iterative quicksort with an explicit stack; preserves all elements and leaves the input unchanged.",
+    "inputs": [[4, 1, 3, 1, 2]],
+    "expected": [1, 1, 2, 3, 4]
+  },
+  {
+    "module": "sorting",
+    "plan": "CountingSort",
+    "parameters_en": ["items"],
+    "description_en": "Ascending counting sort for signed integers spanning at most 1,000,000 values; leaves the input unchanged.",
+    "inputs": [[3, -2, 0, -2]],
+    "expected": [-2, -2, 0, 3]
+  },
+  {
+    "module": "sorting",
+    "plan": "RadixSort",
+    "parameters_en": [
+      "items"
+    ],
+    "description_en": "Stable ascending binary radix sort for nonnegative integers using exact digit extraction; leaves the input unchanged.",
+    "inputs": [
+      [
+        16,
+        3,
+        0,
+        7,
+        3
+      ]
+    ],
+    "expected": [
+      0,
+      3,
+      3,
+      7,
+      16
+    ]
+  },
+  {
+    "module": "math",
+    "plan": "Fact",
+    "parameters_en": [
+      "nonnegative integer n"
+    ],
+    "description_en": "Factorial; 0! = 1.",
+    "inputs": [
+      5
+    ],
+    "expected": 120
+  },
+  {
+    "module": "math",
+    "plan": "Abs",
+    "parameters_en": [
+      "value"
+    ],
+    "description_en": "Absolute value.",
+    "inputs": [
+      -3.5
+    ],
+    "expected": 3.5
+  },
+  {
+    "module": "math",
+    "plan": "Pow",
+    "parameters_en": [
+      "base",
+      "integer exponent"
+    ],
+    "description_en": "Integer power, including negative exponents; 0**0 is 1; zero with a negative exponent is an error.",
+    "inputs": [
+      2,
+      -3
+    ],
+    "expected": 0.125
+  },
+  {
+    "module": "math",
+    "plan": "SqRoot",
+    "parameters_en": [
+      "nonnegative value"
+    ],
+    "description_en": "Approximate square root.",
+    "inputs": [
+      9
+    ],
+    "expected": 3.0
+  },
+  {
+    "module": "math",
+    "plan": "Exp",
+    "parameters_en": [
+      "value at most 709.782712893384"
+    ],
+    "description_en": "Approximate exponential; very negative inputs round to zero.",
+    "inputs": [
+      1
+    ],
+    "expected": 2.718281828459045
+  },
+  {
+    "module": "math",
+    "plan": "Ln",
+    "parameters_en": [
+      "positive value"
+    ],
+    "description_en": "Approximate natural logarithm.",
+    "inputs": [
+      2
+    ],
+    "expected": 0.6931471805599453
+  },
+  {
+    "module": "math",
+    "plan": "Log",
+    "parameters_en": [
+      "positive value"
+    ],
+    "description_en": "Approximate base-10 logarithm.",
+    "inputs": [
+      100
+    ],
+    "expected": 2.0
+  },
+  {
+    "module": "math",
+    "plan": "ApproxEqual",
+    "parameters_en": [
+      "first value",
+      "second value",
+      "nonnegative relative tolerance",
+      "nonnegative absolute tolerance"
+    ],
+    "description_en": "Test abs(a-b) <= max(relative*max(abs(a),abs(b)),absolute). Both tolerances are explicit.",
+    "inputs": [
+      1,
+      1.000000001,
+      1e-08,
+      0
+    ],
+    "expected": true
+  },
+  {
+    "module": "geometry",
+    "plan": "AreaCircle",
+    "parameters_en": [
+      "radius"
+    ],
+    "description_en": "Circle area.",
+    "inputs": [
+      2
+    ],
+    "expected": 12.566370614359172
+  },
+  {
+    "module": "geometry",
+    "plan": "AreaSquare",
+    "parameters_en": [
+      "side"
+    ],
+    "description_en": "Square area.",
+    "inputs": [
+      3
+    ],
+    "expected": 9.0
+  },
+  {
+    "module": "geometry",
+    "plan": "AreaRectangle",
+    "parameters_en": [
+      "length",
+      "width"
+    ],
+    "description_en": "Rectangle area.",
+    "inputs": [
+      3,
+      4
+    ],
+    "expected": 12.0
+  },
+  {
+    "module": "geometry",
+    "plan": "AreaTriangle",
+    "parameters_en": [
+      "base",
+      "perpendicular height"
+    ],
+    "description_en": "Triangle area.",
+    "inputs": [
+      3,
+      4
+    ],
+    "expected": 6.0
+  },
+  {
+    "module": "geometry",
+    "plan": "AreaParallelogram",
+    "parameters_en": [
+      "base",
+      "perpendicular height"
+    ],
+    "description_en": "Parallelogram area; height is not the slanted side.",
+    "inputs": [
+      3,
+      4
+    ],
+    "expected": 12.0
+  },
+  {
+    "module": "geometry",
+    "plan": "AreaTrapezoid",
+    "parameters_en": [
+      "first parallel side",
+      "second parallel side",
+      "perpendicular height"
+    ],
+    "description_en": "Trapezoid area.",
+    "inputs": [
+      3,
+      5,
+      4
+    ],
+    "expected": 16.0
+  },
+  {
+    "module": "geometry",
+    "plan": "AreaRhombus",
+    "parameters_en": [
+      "first full diagonal",
+      "second full diagonal"
+    ],
+    "description_en": "Rhombus area.",
+    "inputs": [
+      6,
+      8
+    ],
+    "expected": 24.0
+  },
+  {
+    "module": "geometry",
+    "plan": "AreaEllipse",
+    "parameters_en": [
+      "first semi-axis",
+      "second semi-axis"
+    ],
+    "description_en": "Ellipse area; inputs are half-axis lengths.",
+    "inputs": [
+      2,
+      3
+    ],
+    "expected": 18.84955592153876
+  },
+  {
+    "module": "geometry",
+    "plan": "VolumeSphere",
+    "parameters_en": [
+      "radius"
+    ],
+    "description_en": "Sphere volume.",
+    "inputs": [
+      3
+    ],
+    "expected": 113.09733552923255
+  },
+  {
+    "module": "geometry",
+    "plan": "SurfaceAreaSphere",
+    "parameters_en": [
+      "radius"
+    ],
+    "description_en": "Sphere surface area.",
+    "inputs": [
+      3
+    ],
+    "expected": 113.09733552923255
+  },
+  {
+    "module": "geometry",
+    "plan": "VolumeCube",
+    "parameters_en": [
+      "side"
+    ],
+    "description_en": "Cube volume.",
+    "inputs": [
+      3
+    ],
+    "expected": 27.0
+  },
+  {
+    "module": "geometry",
+    "plan": "SurfaceAreaCube",
+    "parameters_en": [
+      "side"
+    ],
+    "description_en": "Total area of the six faces.",
+    "inputs": [
+      3
+    ],
+    "expected": 54.0
+  },
+  {
+    "module": "geometry",
+    "plan": "VolumeTriangularPyramid",
+    "parameters_en": [
+      "pyramid height",
+      "triangle base",
+      "triangle height"
+    ],
+    "description_en": "Triangular pyramid volume; both heights are perpendicular.",
+    "inputs": [
+      6,
+      3,
+      4
+    ],
+    "expected": 12.0
+  },
+  {
+    "module": "geometry",
+    "plan": "VolumeSquarePyramid",
+    "parameters_en": [
+      "perpendicular pyramid height",
+      "base side"
+    ],
+    "description_en": "Square pyramid volume.",
+    "inputs": [
+      6,
+      3
+    ],
+    "expected": 18.0
+  },
+  {
+    "module": "geometry",
+    "plan": "VolumeParallelepiped",
+    "parameters_en": [
+      "base length",
+      "base width",
+      "perpendicular height"
+    ],
+    "description_en": "Volume with a rectangular base; arbitrary slanted edge lengths are insufficient.",
+    "inputs": [
+      2,
+      3,
+      5
+    ],
+    "expected": 30.0
+  },
+  {
+    "module": "geometry",
+    "plan": "VolumeCylinder",
+    "parameters_en": [
+      "radius",
+      "perpendicular height"
+    ],
+    "description_en": "Circular cylinder volume.",
+    "inputs": [
+      2,
+      3
+    ],
+    "expected": 37.69911184307752
+  },
+  {
+    "module": "geometry",
+    "plan": "SurfaceAreaCylinder",
+    "parameters_en": [
+      "radius",
+      "height"
+    ],
+    "description_en": "Total area of a closed right circular cylinder, including both ends.",
+    "inputs": [
+      2,
+      3
+    ],
+    "expected": 62.83185307179586
+  },
+  {
+    "module": "geometry",
+    "plan": "VolumeCone",
+    "parameters_en": [
+      "radius",
+      "perpendicular height"
+    ],
+    "description_en": "Circular cone volume; height is not the slant height.",
+    "inputs": [
+      2,
+      3
+    ],
+    "expected": 12.566370614359172
+  },
+  {
+    "module": "geometry",
+    "plan": "VolumeTriangularPrism",
+    "parameters_en": [
+      "triangle base",
+      "triangle height",
+      "prism height"
+    ],
+    "description_en": "Triangular prism volume; both heights are perpendicular.",
+    "inputs": [
+      3,
+      4,
+      5
+    ],
+    "expected": 30.0
+  },
+  {
+    "module": "geometry",
+    "plan": "SurfaceAreaCuboid",
+    "parameters_en": [
+      "length",
+      "width",
+      "height"
+    ],
+    "description_en": "Total surface area of a rectangular box; all edges meet at right angles.",
+    "inputs": [
+      2,
+      3,
+      5
+    ],
+    "expected": 62.0
+  },
+  {
+    "module": "geometry",
+    "plan": "PerimeterCircle",
+    "parameters_en": [
+      "radius"
+    ],
+    "description_en": "Circle circumference.",
+    "inputs": [
+      2
+    ],
+    "expected": 12.566370614359172
+  },
+  {
+    "module": "geometry",
+    "plan": "PerimeterSquare",
+    "parameters_en": [
+      "side"
+    ],
+    "description_en": "Square perimeter; also applies to a rhombus.",
+    "inputs": [
+      3
+    ],
+    "expected": 12.0
+  },
+  {
+    "module": "geometry",
+    "plan": "PerimeterRectangle",
+    "parameters_en": [
+      "first adjacent side",
+      "second adjacent side"
+    ],
+    "description_en": "Rectangle or parallelogram perimeter; use side lengths, not height.",
+    "inputs": [
+      3,
+      4
+    ],
+    "expected": 14.0
+  },
+  {
+    "module": "geometry",
+    "plan": "PerimeterTriangle",
+    "parameters_en": [
+      "first side",
+      "second side",
+      "third side"
+    ],
+    "description_en": "Triangle perimeter; rejects impossible side lengths, allows degenerate triangles.",
+    "inputs": [
+      3,
+      4,
+      5
+    ],
+    "expected": 12.0
+  },
+  {
+    "module": "strings",
+    "plan": "FindString",
+    "parameters_en": [
+      "text",
+      "needle"
+    ],
+    "description_en": "First zero-based literal match, or -1; an empty needle returns 0.",
+    "inputs": [
+      "banana",
+      "ana"
+    ],
+    "expected": 1
+  },
+  {
+    "module": "strings",
+    "plan": "SplitString",
+    "parameters_en": [
+      "text",
+      "nonempty separator"
+    ],
+    "description_en": "Split at literal non-overlapping separators, keeping empty fields.",
+    "inputs": [
+      "a,,b,",
+      ","
+    ],
+    "expected": [
+      "a",
+      "",
+      "b",
+      ""
+    ]
+  },
+  {
+    "module": "strings",
+    "plan": "JoinStrings",
+    "parameters_en": [
+      "strings",
+      "separator"
+    ],
+    "description_en": "Join with a separator between items; an empty list returns an empty string.",
+    "inputs": [
+      [
+        "a",
+        "b",
+        "c"
+      ],
+      "-"
+    ],
+    "expected": "a-b-c"
+  },
+  {
+    "module": "strings",
+    "plan": "ReplaceString",
+    "parameters_en": [
+      "text",
+      "nonempty needle",
+      "replacement"
+    ],
+    "description_en": "Replace all non-overlapping literal matches; replacement text is not searched again.",
+    "inputs": [
+      "banana",
+      "ana",
+      "X"
+    ],
+    "expected": "bXna"
+  },
+  {
+    "module": "strings",
+    "plan": "TrimString",
+    "parameters_en": [
+      "text"
+    ],
+    "description_en": "Remove ASCII whitespace from both ends, preserving interior characters.",
+    "inputs": [
+      "  hello  "
+    ],
+    "expected": "hello"
+  },
+  {
+    "module": "sets",
+    "plan": "UnionSet",
+    "parameters_en": [
+      "left set",
+      "right set"
+    ],
+    "description_en": "Elements in either set.",
+    "inputs": [
+      {
+        "set": [
+          1,
+          2
+        ]
+      },
+      {
+        "set": [
+          2,
+          3
+        ]
+      }
+    ],
+    "expected": {
+      "set": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "module": "sets",
+    "plan": "IntersectionSet",
+    "parameters_en": [
+      "left set",
+      "right set"
+    ],
+    "description_en": "Elements in both sets.",
+    "inputs": [
+      {
+        "set": [
+          1,
+          2
+        ]
+      },
+      {
+        "set": [
+          2,
+          3
+        ]
+      }
+    ],
+    "expected": {
+      "set": [
+        2
+      ]
+    }
+  },
+  {
+    "module": "sets",
+    "plan": "DifferenceSet",
+    "parameters_en": [
+      "left set",
+      "right set"
+    ],
+    "description_en": "Elements in the first set but not the second.",
+    "inputs": [
+      {
+        "set": [
+          1,
+          2
+        ]
+      },
+      {
+        "set": [
+          2,
+          3
+        ]
+      }
+    ],
+    "expected": {
+      "set": [
+        1
+      ]
+    }
+  },
+  {
+    "module": "sets",
+    "plan": "IsSubset",
+    "parameters_en": [
+      "left set",
+      "right set"
+    ],
+    "description_en": "Whether every element of the first set occurs in the second; equality is allowed.",
+    "inputs": [
+      {
+        "set": [
+          1,
+          2
+        ]
+      },
+      {
+        "set": [
+          2,
+          3
+        ]
+      }
+    ],
+    "expected": false
+  },
+  {
+    "module": "math",
+    "plan": "Min",
+    "parameters_en": [
+      "a",
+      "b"
+    ],
+    "description_en": "Smaller finite real value.",
+    "inputs": [
+      3,
+      -2
+    ],
+    "expected": -2.0
+  },
+  {
+    "module": "math",
+    "plan": "Max",
+    "parameters_en": [
+      "a",
+      "b"
+    ],
+    "description_en": "Larger finite real value.",
+    "inputs": [
+      3,
+      -2
+    ],
+    "expected": 3.0
+  },
+  {
+    "module": "math",
+    "plan": "Clamp",
+    "parameters_en": [
+      "value",
+      "lower bound",
+      "upper bound"
+    ],
+    "description_en": "Clamp to inclusive bounds; reversed bounds are rejected.",
+    "inputs": [
+      12,
+      0,
+      10
+    ],
+    "expected": 10.0
+  },
+  {
+    "module": "math",
+    "plan": "Trunc",
+    "parameters_en": [
+      "value"
+    ],
+    "description_en": "Round toward zero to an integer.",
+    "inputs": [
+      -2.5
+    ],
+    "expected": -2
+  },
+  {
+    "module": "math",
+    "plan": "Floor",
+    "parameters_en": [
+      "value"
+    ],
+    "description_en": "Round toward negative infinity to an integer.",
+    "inputs": [
+      -2.5
+    ],
+    "expected": -3
+  },
+  {
+    "module": "math",
+    "plan": "Ceil",
+    "parameters_en": [
+      "value"
+    ],
+    "description_en": "Round toward positive infinity to an integer.",
+    "inputs": [
+      -2.5
+    ],
+    "expected": -2
+  },
+  {
+    "module": "math",
+    "plan": "Round",
+    "parameters_en": [
+      "value"
+    ],
+    "description_en": "Nearest integer; halfway values round away from zero.",
+    "inputs": [
+      -2.5
+    ],
+    "expected": -3
+  },
+  {
+    "module": "math",
+    "plan": "Mod",
+    "parameters_en": [
+      "dividend",
+      "nonzero divisor"
+    ],
+    "description_en": "Exact integer remainder, with the divisor sign unless zero.",
+    "inputs": [
+      -7,
+      3
+    ],
+    "expected": 2
+  },
+  {
+    "module": "math",
+    "plan": "Gcd",
+    "parameters_en": [
+      "a",
+      "b"
+    ],
+    "description_en": "Nonnegative greatest common divisor; both zeros give zero.",
+    "inputs": [
+      -18,
+      24
+    ],
+    "expected": 6
+  },
+  {
+    "module": "math",
+    "plan": "Lcm",
+    "parameters_en": [
+      "a",
+      "b"
+    ],
+    "description_en": "Nonnegative least common multiple; either zero gives zero.",
+    "inputs": [
+      -18,
+      24
+    ],
+    "expected": 72
+  },
+  {
+    "module": "math",
+    "plan": "Sin",
+    "parameters_en": [
+      "angle in radians"
+    ],
+    "description_en": "Approximate sine in radians; input magnitude at most 1,000,000.",
+    "inputs": [
+      0.5
+    ],
+    "expected": 0.479425538604203
+  },
+  {
+    "module": "math",
+    "plan": "Cos",
+    "parameters_en": [
+      "angle in radians"
+    ],
+    "description_en": "Approximate cosine in radians; input magnitude at most 1,000,000.",
+    "inputs": [
+      0.5
+    ],
+    "expected": 0.8775825618903728
+  },
+  {
+    "module": "math",
+    "plan": "Tan",
+    "parameters_en": [
+      "angle in radians"
+    ],
+    "description_en": "Approximate tangent in radians; input magnitude at most 1,000,000; sensitive near poles.",
+    "inputs": [
+      0.5
+    ],
+    "expected": 0.5463024898437905
+  },
+  {
+    "module": "math",
+    "plan": "Hypot",
+    "parameters_en": [
+      "x",
+      "y"
+    ],
+    "description_en": "Scaled hypotenuse; avoids squaring the original magnitudes.",
+    "inputs": [
+      3,
+      4
+    ],
+    "expected": 5.0
+  },
+  {
+    "module": "math",
+    "plan": "LogBase",
+    "parameters_en": [
+      "value",
+      "positive base other than one"
+    ],
+    "description_en": "Logarithm in the specified base.",
+    "inputs": [
+      8,
+      2
+    ],
+    "expected": 3.0
+  },
+  {
+    "module": "statistics",
+    "plan": "Mean",
+    "parameters_en": [
+      "numbers"
+    ],
+    "description_en": "Arithmetic mean; requires a nonempty finite real list.",
+    "inputs": [
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    "expected": 2.5
+  },
+  {
+    "module": "statistics",
+    "plan": "Median",
+    "parameters_en": [
+      "numbers"
+    ],
+    "description_en": "Median; even-length lists average the two middle values.",
+    "inputs": [
+      [
+        4,
+        1,
+        3,
+        2
+      ]
+    ],
+    "expected": 2.5
+  },
+  {
+    "module": "statistics",
+    "plan": "Mode",
+    "parameters_en": [
+      "numbers"
+    ],
+    "description_en": "Most frequent exact value; ties keep the first encountered.",
+    "inputs": [
+      [
+        3,
+        1,
+        3,
+        1
+      ]
+    ],
+    "expected": 3.0
+  },
+  {
+    "module": "statistics",
+    "plan": "StdDev",
+    "parameters_en": [
+      "numbers"
+    ],
+    "description_en": "Population standard deviation; singleton gives zero.",
+    "inputs": [
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    "expected": 1.118033988749895
+  },
+  {
+    "module": "statistics",
+    "plan": "Variance",
+    "parameters_en": [
+      "numbers"
+    ],
+    "description_en": "Population variance, dividing by n rather than n-1.",
+    "inputs": [
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    "expected": 1.25
+  },
+  {
+    "module": "linear-algebra",
+    "plan": "VectorAdd",
+    "parameters_en": [
+      "left vector",
+      "right vector"
+    ],
+    "description_en": "Elementwise sum of equally sized vectors.",
+    "inputs": [
+      [
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "expected": [
+      4.0,
+      6.0
+    ]
+  },
+  {
+    "module": "linear-algebra",
+    "plan": "DotProduct",
+    "parameters_en": [
+      "left vector",
+      "right vector"
+    ],
+    "description_en": "Dot product; empty vectors give zero.",
+    "inputs": [
+      [
+        1,
+        2,
+        3
+      ],
+      [
+        4,
+        5,
+        6
+      ]
+    ],
+    "expected": 32.0
+  },
+  {
+    "module": "linear-algebra",
+    "plan": "MatrixAdd",
+    "parameters_en": [
+      "left matrix",
+      "right matrix"
+    ],
+    "description_en": "Elementwise sum of identically shaped matrices.",
+    "inputs": [
+      [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      [
+        [
+          5,
+          6
+        ],
+        [
+          7,
+          8
+        ]
+      ]
+    ],
+    "expected": [
+      [
+        6.0,
+        8.0
+      ],
+      [
+        10.0,
+        12.0
+      ]
+    ]
+  },
+  {
+    "module": "linear-algebra",
+    "plan": "Transpose",
+    "parameters_en": [
+      "matrix"
+    ],
+    "description_en": "Exchange rows and columns.",
+    "inputs": [
+      [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          4,
+          5,
+          6
+        ]
+      ]
+    ],
+    "expected": [
+      [
+        1.0,
+        4.0
+      ],
+      [
+        2.0,
+        5.0
+      ],
+      [
+        3.0,
+        6.0
+      ]
+    ]
+  },
+  {
+    "module": "linear-algebra",
+    "plan": "MatrixMultiply",
+    "parameters_en": [
+      "left matrix",
+      "right matrix"
+    ],
+    "description_en": "Matrix product; inner dimensions must match.",
+    "inputs": [
+      [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          4,
+          5,
+          6
+        ]
+      ],
+      [
+        [
+          7,
+          8
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          11,
+          12
+        ]
+      ]
+    ],
+    "expected": [
+      [
+        58.0,
+        64.0
+      ],
+      [
+        139.0,
+        154.0
+      ]
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+// Import a plan under a local alias.
+// Run: plankalkul examples/modules/use-factorial.plkk
+// Output:
+//   720
+IMPORT 'factorial' { Factorial => ComputeFactorial }
+
+FUNC Main(V0[:i]) => R0[:i] {
+    ComputeFactorial(V0[:i]) => R0[:i]
+}
+
+// Run this file without command-line inputs to execute this example.
+MAIN RunExample() => R0[:i] {
+    Main(6) => R0[:i]
+}

@@ -1,0 +1,187 @@
+//*** Module for calculating areas and volumes of different shapes. ***//
+
+// Import the constant pi from the constants module
+IMPORT 'lib/constants' {Pi => pi}
+
+// Lengths must be non-negative.
+TYPE NonNegativeLength = f WHERE value >= 0
+
+// Calculate the area of a circle
+FUNC AreaCircle(V0[:NonNegativeLength]) => R0[:f]{
+    // V0: radius
+    pi => Z0[:f]
+    Z0[:f] * V0[:NonNegativeLength] * V0[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the volume of a sphere
+FUNC VolumeSphere(V0[:NonNegativeLength]) => R0[:f]{
+    // V0: radius
+    pi => Z0[:f]
+    4.0 / 3.0 => Z1[:f]
+    // Apply the division first to avoid overflow at 4*pi*r^3.
+    Z1[:f] * Z0[:f] * V0[:NonNegativeLength] * V0[:NonNegativeLength] * V0[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the surface area of a sphere
+FUNC SurfaceAreaSphere(V0[:NonNegativeLength]) => R0[:f]{
+    // V0: radius
+    pi => Z0[:f]
+    4 * Z0[:f] * V0[:NonNegativeLength] * V0[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the area of a square
+FUNC AreaSquare(V0[:NonNegativeLength]) => R0[:f]{
+    // V0: side
+    V0[:NonNegativeLength] * V0[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the volume of a cube
+FUNC VolumeCube(V0[:NonNegativeLength]) => R0[:f]{
+    // V0: side
+    V0[:NonNegativeLength] * V0[:NonNegativeLength] * V0[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the surface area of a cube
+FUNC SurfaceAreaCube(V0[:NonNegativeLength]) => R0[:f]{
+    // V0: side
+    6 * V0[:NonNegativeLength] * V0[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the area of a triangle
+FUNC AreaTriangle(V0[:NonNegativeLength], V1[:NonNegativeLength]) => R0[:f]{
+    // V0: base
+    // V1: perpendicular height relative to the base
+    0.5 * V0[:NonNegativeLength] * V1[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the volume of a triangular pyramid
+FUNC VolumeTriangularPyramid(V0[:NonNegativeLength], V1[:NonNegativeLength], V2[:NonNegativeLength]) => R0[:f]{
+    // V0: perpendicular height of the pyramid
+    // V1: base of the triangle
+    // V2: perpendicular height of the base triangle
+    V0[:NonNegativeLength] * V1[:NonNegativeLength] * V2[:NonNegativeLength] / 6 => R0[:f]
+}
+
+// Calculate the volume of a square pyramid
+FUNC VolumeSquarePyramid(V0[:NonNegativeLength], V1[:NonNegativeLength]) => R0[:f]{
+    // V0: perpendicular height of the pyramid
+    // V1: side length of the base
+    V0[:NonNegativeLength] * V1[:NonNegativeLength] * V1[:NonNegativeLength] / 3 => R0[:f]
+}
+
+// Calculate the area of a rectangle
+FUNC AreaRectangle(V0[:NonNegativeLength], V1[:NonNegativeLength]) => R0[:f]{
+    // V0: length
+    // V1: width
+    V0[:NonNegativeLength] * V1[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the volume of a parallelepiped with a rectangular base.
+FUNC VolumeParallelepiped(V0[:NonNegativeLength], V1[:NonNegativeLength], V2[:NonNegativeLength]) => R0[:f]{
+    // V0: base length
+    // V1: base width (perpendicular to the length)
+    // V2: perpendicular distance between the two bases, not a slanted edge
+    V0[:NonNegativeLength] * V1[:NonNegativeLength] * V2[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the area of a parallelogram.
+FUNC AreaParallelogram(V0[:NonNegativeLength], V1[:NonNegativeLength]) => R0[:f]{
+    // V0: base
+    // V1: perpendicular height, not the slanted side
+    V0[:NonNegativeLength] * V1[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the area of a trapezoid (trapezium).
+FUNC AreaTrapezoid(V0[:NonNegativeLength], V1[:NonNegativeLength], V2[:NonNegativeLength]) => R0[:f]{
+    // V0 and V1: parallel sides;
+    // V2: perpendicular distance between them
+    // Halve each side before adding to avoid overflowing their sum.
+    (V0[:NonNegativeLength] / 2 + V1[:NonNegativeLength] / 2) * V2[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the area of a rhombus from its perpendicular diagonals.
+FUNC AreaRhombus(V0[:NonNegativeLength], V1[:NonNegativeLength]) => R0[:f]{
+    // V0 and V1: full diagonal lengths
+    0.5 * V0[:NonNegativeLength] * V1[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the area of an ellipse.
+FUNC AreaEllipse(V0[:NonNegativeLength], V1[:NonNegativeLength]) => R0[:f]{
+    // V0 and V1: semi-axis lengths
+    pi => Z0[:f]
+    Z0[:f] * V0[:NonNegativeLength] * V1[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the volume of a circular cylinder.
+FUNC VolumeCylinder(V0[:NonNegativeLength], V1[:NonNegativeLength]) => R0[:f]{
+    // V0: radius
+    //V1: perpendicular height
+    AreaCircle(V0[:NonNegativeLength]) => Z0[:f]
+    Z0[:f] * V1[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the total surface area of a closed right circular cylinder.
+FUNC SurfaceAreaCylinder(V0[:NonNegativeLength], V1[:NonNegativeLength]) => R0[:f]{
+    // V0: radius
+    // V1: height
+    AreaCircle(V0[:NonNegativeLength]) => Z0[:f]
+    pi => Z1[:f]
+    2 * Z0[:f] + 2 * Z1[:f] * V0[:NonNegativeLength] * V1[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the volume of a circular cone.
+FUNC VolumeCone(V0[:NonNegativeLength], V1[:NonNegativeLength]) => R0[:f]{
+    // V0: radius
+    // V1: perpendicular height, not the slant height
+    AreaCircle(V0[:NonNegativeLength]) => Z0[:f]
+    (Z0[:f] / 3) * V1[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the volume of a triangular prism.
+FUNC VolumeTriangularPrism(V0[:NonNegativeLength], V1[:NonNegativeLength], V2[:NonNegativeLength]) => R0[:f]{
+    // V0: triangle base
+    // V1: perpendicular height of that triangle
+    // V2: perpendicular distance between the two triangular faces
+    AreaTriangle(V0[:NonNegativeLength], V1[:NonNegativeLength]) => Z0[:f]
+    Z0[:f] * V2[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the total surface area of a cuboid (rectangular box).
+FUNC SurfaceAreaCuboid(V0[:NonNegativeLength], V1[:NonNegativeLength], V2[:NonNegativeLength]) => R0[:f]{
+    // V0: length
+    // V1: width
+    // V2: height
+    V0[:NonNegativeLength] * V1[:NonNegativeLength] => Z0[:f]
+    V0[:NonNegativeLength] * V2[:NonNegativeLength] => Z1[:f]
+    V1[:NonNegativeLength] * V2[:NonNegativeLength] => Z2[:f]
+    2 * (Z0[:f] + Z1[:f] + Z2[:f]) => R0[:f]
+}
+
+// Calculate the circumference of a circle.
+FUNC PerimeterCircle(V0[:NonNegativeLength]) => R0[:f]{
+    // V0: radius, not diameter
+    pi => Z0[:f]
+    2 * Z0[:f] * V0[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the perimeter of a square (also a rhombus with this side length).
+FUNC PerimeterSquare(V0[:NonNegativeLength]) => R0[:f]{
+    // V0: side length
+    4 * V0[:NonNegativeLength] => R0[:f]
+}
+
+// Calculate the perimeter of a rectangle or parallelogram.
+FUNC PerimeterRectangle(V0[:NonNegativeLength], V1[:NonNegativeLength]) => R0[:f]{
+    // V0 and V1: adjacent side lengths, not a perpendicular height
+    2 * (V0[:NonNegativeLength] + V1[:NonNegativeLength]) => R0[:f]
+}
+
+// Calculate the perimeter of a triangle; degenerate triangles are allowed.
+FUNC PerimeterTriangle(V0[:NonNegativeLength], V1[:NonNegativeLength], V2[:NonNegativeLength]) => R0[:f]{
+    // V0, V1 and V2: side lengths. Each side must not exceed the sum of the others.
+    // Restricted intermediate values enforce all three triangle inequalities.
+    V0[:NonNegativeLength] + V1[:NonNegativeLength] - V2[:NonNegativeLength] => Z0[:NonNegativeLength]
+    V0[:NonNegativeLength] + V2[:NonNegativeLength] - V1[:NonNegativeLength] => Z1[:NonNegativeLength]
+    V1[:NonNegativeLength] + V2[:NonNegativeLength] - V0[:NonNegativeLength] => Z2[:NonNegativeLength]
+    V0[:NonNegativeLength] + V1[:NonNegativeLength] + V2[:NonNegativeLength] => R0[:f]
+}

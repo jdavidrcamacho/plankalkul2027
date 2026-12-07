@@ -1,0 +1,7 @@
+include Makefile poetry.lock
+recursive-include documentation *.md *.tex *.json *.pdf
+recursive-include examples *.plkk
+recursive-include scripts *.py
+recursive-include tests/fixtures *.res *.err *.plan
+recursive-include editors/vscode *.json *.js *.cjs *.md *.yml *.yaml
+prune editors/vscode/node_modules

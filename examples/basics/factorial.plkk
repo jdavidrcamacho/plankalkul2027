@@ -1,0 +1,23 @@
+// Calculate the factorial of a non-negative integer.
+// Run: plankalkul examples/basics/factorial.plkk
+// Output:
+//   720
+
+FUNC Factorial(V0[:i]) => R0[:i] {
+    // Keep the mutable running product in intermediate storage.
+    1 => Z0[:i]
+
+    // W1(n) visits indices 0 through n-1.
+    W1(V0[:i]) => Z1[:i] {
+        // Multiply by 1, 2, ..., n.
+        Z0[:i] * (Z1[:i] + 1) => Z0[:i]
+    }
+
+    // Publish the completed product through the write-only result register.
+    Z0[:i] => R0[:i]
+}
+
+// Run this file without command-line inputs to execute this example.
+MAIN RunExample() => R0[:i] {
+    Factorial(6) => R0[:i]
+}

@@ -1,0 +1,24 @@
+{
+  "editor.tokenColorCustomizations": {
+    "textMateRules": [
+      {
+        "scope": "variable.parameter.input.plankalkul",
+        "settings": {
+          "foreground": "#79B8FF"
+        }
+      },
+      {
+        "scope": "variable.other.intermediate.plankalkul",
+        "settings": {
+          "foreground": "#E5B567"
+        }
+      },
+      {
+        "scope": "variable.other.result.plankalkul",
+        "settings": {
+          "foreground": "#85C991"
+        }
+      }
+    ]
+  }
+}

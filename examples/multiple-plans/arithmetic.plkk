@@ -1,0 +1,16 @@
+// A plan can return more than one result.
+// Run: plankalkul examples/multiple-plans/arithmetic.plkk
+// Output:
+//   9
+//   5
+
+FUNC Arithmetic(V0[:i], V1[:i]) => (R0[:i], R1[:i]) {
+    V0[:i] + V1[:i] => R0[:i]
+    V0[:i] - V1[:i] => R1[:i]
+}
+
+FUNC Main(V0[:i]) => (R0[:i], R1[:i]) {
+    Arithmetic(V0[:i], 2) => (R0[:i], R1[:i])
+}
+
+MAIN RunExample() => (R0[:i], R1[:i]) { Main(7) => (R0[:i], R1[:i]) }

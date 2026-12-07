@@ -1,0 +1,760 @@
+//*** Module for mathematical and physical constants ***//
+
+//Extracted from https://en.wikipedia.org/wiki/List_of_mathematical_constants
+//and https://en.wikipedia.org/wiki/List_of_physical_constants
+
+// Mathematical constants
+
+// Value of pi
+CONS Pi() => R0[:f]{
+    3.14159265358979323846 => R0[:f]
+}
+
+// Value of tau (2*pi)
+CONS Tau() => R0[:f]{
+    6.28318530717958647692 => R0[:f]
+}
+
+// Value of the square root of 2
+CONS Sqrt2() => R0[:f]{
+    1.41421356237309504880 => R0[:f]
+}
+
+// Value of the square root of 3
+CONS Sqrt3() => R0[:f]{
+    1.73205080756887729353 => R0[:f]
+}
+
+// Value of the square root of 5
+CONS Sqrt5() => R0[:f]{
+    2.23606797749978969640 => R0[:f]
+}
+
+// Value of the golden ratio
+CONS GoldenRatio() => R0[:f]{
+    1.61803398874989484820 => R0[:f]
+}
+
+// Value of the silver ratio
+CONS SilverRatio() => R0[:f]{
+    2.41421356237309504880 => R0[:f]
+}
+
+// Value of the cube root of 2
+CONS Cbrt2() => R0[:f]{
+    1.25992104989487316477 => R0[:f]
+}
+
+// Value of the cube root of 3
+CONS Cbrt3() => R0[:f]{
+    1.44224957030740838232 => R0[:f]
+}
+
+// Value of the twelfth root of 2
+CONS TwelfthRoot2() => R0[:f]{
+    1.05946309435929526456 => R0[:f]
+}
+
+// Value of the supergolden ratio
+CONS SupergoldenRatio() => R0[:f]{
+    1.46557123187676802665 => R0[:f]
+}
+
+// Value of the connective constant for the hexagonal lattice
+CONS ConnectiveConstantHexagonalLattice() => R0[:f]{
+    1.84775906502257351225 => R0[:f]
+}
+
+// Value of the Kepler–Bouwkamp constant
+CONS KeplerBouwkampConstant() => R0[:f]{
+    0.11494204485329620070 => R0[:f]
+}
+
+// Value of the Wallis's constant
+CONS WallisConstant() => R0[:f]{
+    2.09455148154232659148 => R0[:f]
+}
+
+// Value of Euler's number
+CONS EulerNumber() => R0[:f]{
+    2.71828182845904523536 => R0[:f]
+}
+
+// Value of the natural logarithm of 2
+CONS Ln2() => R0[:f]{
+    0.69314718055994530942 => R0[:f]
+}
+
+// Value of the Lemniscate constant
+CONS LemniscateConstant() => R0[:f]{
+    2.62205755429211981046 => R0[:f]
+}
+
+// Value of Basel's number
+CONS BaselNumber() => R0[:f]{
+    1.64493406684822643647 => R0[:f]
+}
+
+// Value of Euler's constant
+CONS EulerConstant() => R0[:f]{
+    0.57721566490153286060 => R0[:f]
+}
+
+// Value of the Erdős–Borwein constant
+CONS ErdosBorweinConstant() => R0[:f]{
+    1.60669515241529176378 => R0[:f]
+}
+
+// Value of the Omega constant
+CONS OmegaConstant() => R0[:f]{
+    0.56714329040978387299 => R0[:f]
+}
+
+// Value of Apéry's constant
+CONS AperyConstant() => R0[:f]{
+    1.20205690315959428539 => R0[:f]
+}
+
+// Value of the Laplace limit
+CONS LaplaceLimit() => R0[:f]{
+    0.66274341934918158097 => R0[:f]
+}
+
+// Value of the Soldner constant
+CONS SoldnerConstant() => R0[:f]{
+    1.45136923488338105028 => R0[:f]
+}
+
+// Value of the Gauss's constant
+CONS GaussConstant() => R0[:f]{
+    0.83462684167407318628 => R0[:f]
+}
+
+// Value of the second Hermite constant
+CONS SecondHermiteConstant() => R0[:f]{
+    1.15470053837925152901 => R0[:f]
+}
+
+// Value of the Liouville's constant
+CONS LiouvilleConstant() => R0[:f]{
+    0.110001000000000000000001 => R0[:f]
+}
+
+// Value of the first continued fraction constant
+CONS FirstContinuedFractionConstant() => R0[:f]{
+    0.69777465796400798201 => R0[:f]
+}
+
+// Value of the Ramanujan's constant
+CONS RamanujanConstant() => R0[:f]{
+    262537412640768743.999999999999250073 => R0[:f]
+}
+
+// Value of the Glaisher–Kinkelin constant
+CONS GlaisherKinkelinConstant() => R0[:f]{
+    1.28242712910062263687 => R0[:f]
+}
+
+// Value of the Catalan's constant
+CONS CatalanConstant() => R0[:f]{
+    0.91596559417721901505 => R0[:f]
+}
+
+// Value of the Dottie number
+CONS DottieNumber() => R0[:f]{
+    0.73908513321516064165 => R0[:f]
+}
+
+// Value of the Meissel–Mertens constant
+CONS MeisselMertensConstant() => R0[:f]{
+    0.26149721284764278375 => R0[:f]
+}
+
+// Value of the universal parabolic constant
+CONS UniversalParabolicConstant() => R0[:f]{
+    2.29558714939263807403 => R0[:f]
+}
+
+// Value of the Cahen's constant
+CONS CahenConstant() => R0[:f]{
+    0.64341054628833802618 => R0[:f]
+}
+
+// Value of the Gelfond's constant
+CONS GelfondConstant() => R0[:f]{
+    23.1406926327792690057 => R0[:f]
+}
+
+// Value of the Gelfond–Schneider constant
+CONS GelfondSchneiderConstant() => R0[:f]{
+    2.66514414269022518865 => R0[:f]
+}
+
+// Value of the second Favard constant
+CONS SecondFavardConstant() => R0[:f]{
+    1.23370055013616982735 => R0[:f]
+}
+
+// Value of the golden angle in radians
+CONS GoldenAngle() => R0[:f]{
+    2.39996322972865332223 => R0[:f]
+}
+
+// Value of the Sierpiński's constant
+CONS SierpinskiConstant() => R0[:f]{
+    2.58498175957925321706 => R0[:f]
+}
+
+// Value of the Landau–Ramanujan constant
+CONS LandauRamanujanConstant() => R0[:f]{
+    0.76422365358922066299 => R0[:f]
+}
+
+// Value of the first Nielsen–Ramanujan constant
+CONS FirstNielsenRamanujanConstant() => R0[:f]{
+    0.82246703342411321823 => R0[:f]
+}
+
+// Value of the Gieseking constant
+CONS GiesekingConstant() => R0[:f]{
+    1.01494160640965362502 => R0[:f]
+}
+
+// Value of the Bernstein's constant
+CONS BernsteinConstant() => R0[:f]{
+    0.28016949902386913303 => R0[:f]
+}
+
+// Value of the tribonacci constant
+CONS TribonacciConstant() => R0[:f]{
+    1.83928675521416113255 => R0[:f]
+}
+
+// Value of the Brun's constant
+CONS BrunConstant() => R0[:f]{
+    1.902160583104 => R0[:f]
+}
+
+// Value of the twin primes constant
+CONS TwinPrimesConstant() => R0[:f]{
+    0.66016181584686957392 => R0[:f]
+}
+
+// Value of the plastic ratio
+CONS PlasticRatio() => R0[:f]{
+    1.32471795724474602596 => R0[:f]
+}
+
+// Value of the standard normal 97.5th percentile
+CONS ZValue975() => R0[:f]{
+    1.95996398454005423552 => R0[:f]
+}
+
+// Value of the Prouhet–Thue–Morse constant
+CONS ProuhetThueMorseConstant() => R0[:f]{
+    0.41245403364010759778 => R0[:f]
+}
+
+// Value of the Golomb–Dickman constant
+CONS GolombDickmanConstant() => R0[:f]{
+    0.62432998854355087099 => R0[:f]
+}
+
+// Value of the Lebesgue asymptotic constant
+CONS LebesgueAsymptoticConstant() => R0[:f]{
+    0.98943127383114695174 => R0[:f]
+}
+
+// Value of the Feller–Tornier constant
+CONS FellerTornierConstant() => R0[:f]{
+    0.66131704946962233528 => R0[:f]
+}
+
+// Value of the base-10 Champernowne constant
+CONS ChampernowneConstant() => R0[:f]{
+    0.12345678910111213141 => R0[:f]
+}
+
+// Value of the Salem constant
+CONS SalemConstant() => R0[:f]{
+    1.17628081825991750654 => R0[:f]
+}
+
+// Value of the Khinchin's constant
+CONS KhinchinConstant() => R0[:f]{
+    2.68545200106530644530 => R0[:f]
+}
+
+// Value of the Lévy's constant (pi squared / (12 * ln 2))
+CONS LevyConstant() => R0[:f]{
+    1.18656911041562545282 => R0[:f]
+}
+
+// Value of the Lévy's constant (exponential of LevyConstant1)
+CONS ExponentialLevyConstant() => R0[:f]{
+    3.27582291872181115978 => R0[:f]
+}
+
+// Value of the Copeland–Erdős constant
+CONS CopelandErdosConstant() => R0[:f]{
+    0.23571113171923293137 => R0[:f]
+}
+
+// Value of the Mills' constant
+CONS MillsConstant() => R0[:f]{
+    1.30637788386308069046 => R0[:f]
+}
+
+// Value of the Gompertz constant
+CONS GompertzConstant() => R0[:f]{
+    0.59634736232319407434 => R0[:f]
+}
+
+// Value of the Van der Pauw constant
+CONS VanDerPauwConstant() => R0[:f]{
+    4.53236014182719380962 => R0[:f]
+}
+
+// Value of the magic angle in radians
+CONS MagicAngle() => R0[:f]{
+    0.955316618124509278163 => R0[:f]
+}
+
+// Value of the Artin's constant
+CONS ArtinConstant() => R0[:f]{
+    0.37395581361920228805 => R0[:f]
+}
+
+// Value of the Porter's constant
+CONS PorterConstant() => R0[:f]{
+    1.46707807943397547289 => R0[:f]
+}
+
+// Value of the Lochs constant
+CONS LochsConstant() => R0[:f]{
+    0.97027011439203392574 => R0[:f]
+}
+
+// Value of the DeVicci's tesseract constant
+CONS DeVicciTesseractConstant() => R0[:f]{
+    1.00743475688427937609 => R0[:f]
+}
+
+// Value of the Lieb's square ice constant
+CONS LiebSquareIceConstant() => R0[:f]{
+    1.53960071783900203869 => R0[:f]
+}
+
+// Value of the Niven's constant
+CONS NivenConstant() => R0[:f]{
+    1.70521114010536776428 => R0[:f]
+}
+
+// Value of the Stephens' constant
+CONS StephensConstant() => R0[:f]{
+    0.57595996889294543964 => R0[:f]
+}
+
+// Value of the regular paperfolding constant
+CONS RegularPaperfoldingConstant() => R0[:f]{
+    0.85073618820186726036 => R0[:f]
+}
+
+// Value of the reciprocal Fibonacci constant
+CONS ReciprocalFibonacciConstant() => R0[:f]{
+    3.35988566624317755317 => R0[:f]
+}
+
+// Value of the Feigenbaum delta constant
+CONS FeigenbaumDelta() => R0[:f]{
+    4.66920160910299067185 => R0[:f]
+}
+
+// Value of the specific Chaitin constant
+CONS ChaitinConstant() => R0[:f]{
+    0.0078749969978123844 => R0[:f]
+}
+
+// Value of the Robbins constant
+CONS RobbinsConstant() => R0[:f]{
+    0.66170718226717623515 => R0[:f]
+}
+
+// Value of the Weierstrass constant
+CONS WeierstrassConstant() => R0[:f]{
+    0.47494937998792065033 => R0[:f]
+}
+
+// Value of the Fransén–Robinson constant
+CONS FransenRobinsonConstant() => R0[:f]{
+    2.80777024202851936522 => R0[:f]
+}
+
+// Value of the Feigenbaum alpha constant (positive magnitude)
+CONS FeigenbaumAlpha() => R0[:f]{
+    2.50290787509589282228 => R0[:f]
+}
+
+// Value of the second du Bois-Reymond constant
+CONS SecondDuBoisReymondConstant() => R0[:f]{
+    0.19452804946532511361 => R0[:f]
+}
+
+// Value of the Erdős–Tenenbaum–Ford constant
+CONS ErdosTenenbaumFordConstant() => R0[:f]{
+    0.08607133205593420688 => R0[:f]
+}
+
+// Value of the Conway's constant
+CONS ConwayConstant() => R0[:f]{
+    1.30357726903429639125 => R0[:f]
+}
+
+// Value of the Hafner–Sarnak–McCurley constant
+CONS HafnerSarnakMcCurleyConstant() => R0[:f]{
+    0.35323637185499598454 => R0[:f]
+}
+
+// Value of the Backhouse's constant
+CONS BackhouseConstant() => R0[:f]{
+    1.45607494858268967139 => R0[:f]
+}
+
+// Value of the Viswanath constant
+CONS ViswanathConstant() => R0[:f]{
+    1.1319882487943 => R0[:f]
+}
+
+// Value of the Komornik–Loreti constant
+CONS KomornikLoretiConstant() => R0[:f]{
+    1.78723165018296593301 => R0[:f]
+}
+
+// Value of the Embree–Trefethen constant
+CONS EmbreeTrefethenConstant() => R0[:f]{
+    0.70258 => R0[:f]
+}
+
+// Value of the Heath-Brown–Moroz constant
+CONS HeathBrownMorozConstant() => R0[:f]{
+    0.00131764115485317810 => R0[:f]
+}
+
+// Value of the MRB constant
+CONS MRBConstant() => R0[:f]{
+    0.18785964246206712024 => R0[:f]
+}
+
+// Value of the prime constant
+CONS PrimeConstant() => R0[:f]{
+    0.41468250985111166024 => R0[:f]
+}
+
+// Value of the Somos' quadratic recurrence constant
+CONS SomosQuadraticRecurrenceConstant() => R0[:f]{
+    1.66168794963359412129 => R0[:f]
+}
+
+// Value of the Foias constant
+CONS FoiasConstant() => R0[:f]{
+    1.18745235112650105459 => R0[:f]
+}
+
+// Value of the logarithmic capacity of a square with side length 1
+CONS LogarithmicCapacityUnitSquare() => R0[:f]{
+    0.59017029950804811302 => R0[:f]
+}
+
+// Value of the Taniguchi constant
+CONS TaniguchiConstant() => R0[:f]{
+    0.67823449191739197803 => R0[:f]
+}
+
+// Physical constants
+
+// Value of the speed of light in vacuum in meters per second
+CONS SpeedLight() => R0[:f]{
+    299792458.0 => R0[:f]
+}
+
+// Value of the Planck constant in joules-seconds
+CONS PlanckConstant() => R0[:f]{
+    6.62607015e-34 => R0[:f]
+}
+
+// Value of the reduced Planck constant in joules-seconds
+CONS ReducedPlanckConstant() => R0[:f]{
+    1.054571817e-34 => R0[:f]
+}
+
+// Value of the Boltzmann constant in joules per kelvin
+CONS BoltzmannConstant() => R0[:f]{
+    1.380649e-23 => R0[:f]
+}
+
+// Value of the gravitational constant in m^3 kg^-1 s^-2
+CONS GravitationalConstant() => R0[:f]{
+    6.67430e-11 => R0[:f]
+}
+
+// Value of the cosmological constant (Planck Collaboration) in m^-2
+CONS CosmologicalConstantPlanck() => R0[:f]{
+    1.089e-52 => R0[:f]
+}
+
+// Value of the cosmological constant (six-parameter Lambda-CDM fit) in m^-2
+CONS CosmologicalConstantLambdaCDM() => R0[:f]{
+    1.088e-52 => R0[:f]
+}
+
+// Value of the Stefan–Boltzmann constant in W m^-2 K^-4
+CONS StefanBoltzmannConstant() => R0[:f]{
+    5.670374419e-8 => R0[:f]
+}
+
+// Value of the first radiation constant in W m^2
+CONS FirstRadiationConstant() => R0[:f]{
+    3.741771852e-16 => R0[:f]
+}
+
+// Value of the first radiation constant for spectral radiance in W m^2 sr^-1
+CONS FirstRadiationConstantSpectralRadiance() => R0[:f]{
+    1.191042972e-16 => R0[:f]
+}
+
+// Value of the second radiation constant in m K
+CONS SecondRadiationConstant() => R0[:f]{
+    1.438776877e-2 => R0[:f]
+}
+
+// Value of the Wien wavelength displacement constant in m K
+CONS WienWavelengthDisplacementConstant() => R0[:f]{
+    2.897771955e-3 => R0[:f]
+}
+
+// Value of the Wien frequency displacement constant in Hz K^-1
+CONS WienFrequencyDisplacementConstant() => R0[:f]{
+    5.878925757e10 => R0[:f]
+}
+
+// Value of the Wien entropy displacement constant in m K
+CONS WienEntropyDisplacementConstant() => R0[:f]{
+    3.002916077e-3 => R0[:f]
+}
+
+// Value of the elementary charge in C
+// Exact SI defining value, rounded to binary64.
+CONS ElementaryCharge() => R0[:f]{
+    1.602176634e-19 => R0[:f]
+}
+
+// Value of the conductance quantum in S
+CONS ConductanceQuantum() => R0[:f]{
+    7.748091729e-5 => R0[:f]
+}
+
+// Value of the inverse conductance quantum in ohm
+CONS InverseConductanceQuantum() => R0[:f]{
+    12906.40372 => R0[:f]
+}
+
+// Value of the von Klitzing constant in ohm
+CONS VonKlitzingConstant() => R0[:f]{
+    25812.80745 => R0[:f]
+}
+
+// Value of the Josephson constant in Hz V^-1
+CONS JosephsonConstant() => R0[:f]{
+    483597.8484e9 => R0[:f]
+}
+
+// Value of the magnetic flux quantum in Wb
+CONS MagneticFluxQuantum() => R0[:f]{
+    2.067833848e-15 => R0[:f]
+}
+
+// Value of the fine-structure constant (dimensionless)
+CONS FineStructureConstant() => R0[:f]{
+    0.0072973525643 => R0[:f]
+}
+
+// Value of the inverse fine-structure constant (dimensionless)
+CONS InverseFineStructureConstant() => R0[:f]{
+    137.035999177 => R0[:f]
+}
+
+// Value of the vacuum magnetic permeability in N A^-2
+CONS VacuumMagneticPermeability() => R0[:f]{
+    1.25663706127e-6 => R0[:f]
+}
+
+// Value of the characteristic impedance of vacuum in ohm
+CONS VacuumImpedance() => R0[:f]{
+    376.730313412 => R0[:f]
+}
+
+// Value of the vacuum electric permittivity in F m^-1
+CONS VacuumElectricPermittivity() => R0[:f]{
+    8.8541878188e-12 => R0[:f]
+}
+
+// Value of the electron mass in kg
+CONS ElectronMass() => R0[:f]{
+    9.1093837139e-31 => R0[:f]
+}
+
+// Value of the muon mass in kg
+CONS MuonMass() => R0[:f]{
+    1.883531627e-28 => R0[:f]
+}
+
+// Value of the tau mass in kg
+CONS TauMass() => R0[:f]{
+    3.16754e-27 => R0[:f]
+}
+
+// Value of the proton mass in kg
+CONS ProtonMass() => R0[:f]{
+    1.67262192595e-27 => R0[:f]
+}
+
+// Value of the neutron mass in kg
+CONS NeutronMass() => R0[:f]{
+    1.67492750056e-27 => R0[:f]
+}
+
+// Value of the proton-to-electron mass ratio (dimensionless)
+CONS ProtonElectronMassRatio() => R0[:f]{
+    1836.152673426 => R0[:f]
+}
+
+// Value of the W-to-Z boson mass ratio (dimensionless)
+CONS WZMassRatio() => R0[:f]{
+    0.88145 => R0[:f]
+}
+
+// Value of the squared sine of the weak mixing angle (on-shell) (dimensionless)
+CONS WeakMixingAngleSinSquared() => R0[:f]{
+    0.22305 => R0[:f]
+}
+
+// Value of the squared sine of the weak mixing angle (MS-bar) (dimensionless)
+CONS WeakMixingAngleSinSquaredMSBar() => R0[:f]{
+    0.23121 => R0[:f]
+}
+
+// Value of the squared sine of the effective weak mixing angle (dimensionless)
+CONS WeakMixingAngleSinSquaredEffective() => R0[:f]{
+    0.23153 => R0[:f]
+}
+
+// Value of the electron g-factor (dimensionless)
+CONS ElectronGFactor() => R0[:f]{
+    -2.00231930436092 => R0[:f]
+}
+
+// Value of the muon g-factor (dimensionless)
+CONS MuonGFactor() => R0[:f]{
+    -2.00233184123 => R0[:f]
+}
+
+// Value of the proton g-factor (dimensionless)
+CONS ProtonGFactor() => R0[:f]{
+    5.5856946893 => R0[:f]
+}
+
+// Value of the quantum of circulation (h / (2 * electron mass)) in m^2 s^-1
+CONS QuantumOfCirculation() => R0[:f]{
+    3.6369475467e-4 => R0[:f]
+}
+
+// Value of the Bohr magneton in J T^-1
+CONS BohrMagneton() => R0[:f]{
+    9.2740100657e-24 => R0[:f]
+}
+
+// Value of the nuclear magneton in J T^-1
+CONS NuclearMagneton() => R0[:f]{
+    5.0507837393e-27 => R0[:f]
+}
+
+// Value of the classical electron radius in m
+CONS ClassicalElectronRadius() => R0[:f]{
+    2.8179403205e-15 => R0[:f]
+}
+
+// Value of the Thomson cross section in m^2
+CONS ThomsonCrossSection() => R0[:f]{
+    6.6524587051e-29 => R0[:f]
+}
+
+// Value of the Bohr radius in m
+CONS BohrRadius() => R0[:f]{
+    5.29177210544e-11 => R0[:f]
+}
+
+// Value of the Rydberg constant in m^-1
+CONS RydbergConstant() => R0[:f]{
+    10973731.568157 => R0[:f]
+}
+
+// Value of the Rydberg unit of energy in J
+CONS RydbergEnergy() => R0[:f]{
+    2.1798723611030e-18 => R0[:f]
+}
+
+// Value of the Hartree energy in J
+CONS HartreeEnergy() => R0[:f]{
+    4.3597447222060e-18 => R0[:f]
+}
+
+// Value of the Fermi coupling constant divided by (hbar * c)^3 in GeV^-2
+CONS FermiCouplingConstant() => R0[:f]{
+    1.1663787e-5 => R0[:f]
+}
+
+// Value of the Avogadro constant in mol^-1
+CONS AvogadroConstant() => R0[:f]{
+    6.02214076e23 => R0[:f]
+}
+
+// Value of the molar gas constant in J mol^-1 K^-1
+CONS MolarGasConstant() => R0[:f]{
+    8.31446261815324 => R0[:f]
+}
+
+// Value of the Faraday constant in C mol^-1
+CONS FaradayConstant() => R0[:f]{
+    96485.3321233100184 => R0[:f]
+}
+
+// Value of the molar Planck constant in J s mol^-1
+CONS MolarPlanckConstant() => R0[:f]{
+    3.9903127128934314e-10 => R0[:f]
+}
+
+// Value of the molar mass of carbon-12 in kg mol^-1
+CONS Carbon12MolarMass() => R0[:f]{
+    12.0000000126e-3 => R0[:f]
+}
+
+// Value of the atomic mass constant in kg
+// Measured central value, CODATA 2022.
+CONS AtomicMassConstant() => R0[:f]{
+    1.66053906892e-27 => R0[:f]
+}
+
+// Value of the molar mass constant in kg mol^-1
+CONS MolarMassConstant() => R0[:f]{
+    1.00000000105e-3 => R0[:f]
+}
+
+// Value of the molar volume of silicon in m^3 mol^-1
+CONS SiliconMolarVolume() => R0[:f]{
+    1.205883199e-5 => R0[:f]
+}
+
+// Value of the cesium-133 hyperfine transition frequency in Hz
+CONS Cesium133HyperfineTransitionFrequency() => R0[:f]{
+    9192631770.0 => R0[:f]
+}

@@ -1,0 +1,21 @@
+//*** Module for sets and set operations. ***//
+
+// Combine two homogeneous scalar sets, discarding duplicates and order.
+FUNC UnionSet(V0[:SET<X>], V1[:SET<X>]) => R0[:SET<X>] {
+    CONCAT(V0[:SET<X>], V1[:SET<X>]) => R0[:SET<X>]
+}
+
+// Keep only elements present in both sets.
+FUNC IntersectionSet(V0[:SET<X>], V1[:SET<X>]) => R0[:SET<X>] {
+    SELECT_ALL(item IN V0[:SET<X>]: item IN V1[:SET<X>]) => R0[:SET<X>]
+}
+
+// Keep elements from V0 that are absent from V1.
+FUNC DifferenceSet(V0[:SET<X>], V1[:SET<X>]) => R0[:SET<X>] {
+    SELECT_ALL(item IN V0[:SET<X>]: !(item IN V1[:SET<X>])) => R0[:SET<X>]
+}
+
+// Test inclusion, allowing equal sets. The empty set is a subset of every set.
+FUNC IsSubset(V0[:SET<X>], V1[:SET<X>]) => R0[:b] {
+    FORALL(item IN V0[:SET<X>]: item IN V1[:SET<X>]) => R0[:b]
+}

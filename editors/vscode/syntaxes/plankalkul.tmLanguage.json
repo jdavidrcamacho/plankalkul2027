@@ -1,0 +1,97 @@
+{
+  "name": "Plankalkül",
+  "scopeName": "source.plankalkul",
+  "patterns": [
+    {
+      "name": "comment.line.double-slash.plankalkul",
+      "begin": "//",
+      "end": "$"
+    },
+    {
+      "name": "string.quoted.single.plankalkul",
+      "begin": "'",
+      "end": "'|$",
+      "patterns": [
+        {
+          "match": "\\\\(?:[\\\\'\"nrtbf0]|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})",
+          "name": "constant.character.escape.plankalkul"
+        },
+        {
+          "match": "\\\\.",
+          "name": "invalid.illegal.escape.plankalkul"
+        }
+      ]
+    },
+    {
+      "match": "\\b(CONS)\\s+([A-Za-z_]\\w*(?:\\.\\d+)*)",
+      "captures": {
+        "1": {
+          "name": "keyword.declaration.plankalkul"
+        },
+        "2": {
+          "name": "entity.name.constant.plankalkul"
+        }
+      }
+    },
+    {
+      "match": "\\b(?:CONS|FUNC|PLAN|MAIN|IMPORT|TYPE|WHERE)\\b",
+      "name": "keyword.declaration.plankalkul"
+    },
+    {
+      "match": "\\b(?:W[0-5]?|FIN|FORALL|EXISTS|SELECT_ONE|SELECT_ALL|IN)\\b",
+      "name": "keyword.control.plankalkul"
+    },
+    {
+      "match": "\\b(?:ARRAY|LIST|SET|IS_STRING|IS_BOOL|IS_FLOAT|IS_INTEGER|LENGTH|FIRST|LAST|MINIMUM|MAXIMUM|INSERT|CONCAT|DISPLAY|N)\\b",
+      "name": "support.function.plankalkul"
+    },
+    {
+      "match": "\\bV[0-9]+\\b",
+      "name": "variable.parameter.input.plankalkul"
+    },
+    {
+      "match": "\\bZ[0-9]+\\b",
+      "name": "variable.other.intermediate.plankalkul"
+    },
+    {
+      "match": "\\bR[0-9]+\\b",
+      "name": "variable.other.result.plankalkul"
+    },
+    {
+      "match": "\\bP[0-9]+(?:\\.[0-9]+)*\\b",
+      "name": "entity.name.function.plankalkul"
+    },
+    {
+      "match": "\\b[A-Za-z_][A-Za-z_0-9]*(?=\\s*\\()",
+      "name": "entity.name.function.plankalkul"
+    },
+    {
+      "match": "\\b(?:[iubfcs]|X[0-9]*)\\b",
+      "name": "storage.type.plankalkul"
+    },
+    {
+      "match": "\\b[A-Z][A-Za-z_0-9]*\\b",
+      "name": "entity.name.type.plankalkul"
+    },
+    {
+      "match": "#(?:t|f)\\b",
+      "name": "constant.language.boolean.plankalkul"
+    },
+    {
+      "match": "\\b[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b",
+      "name": "constant.numeric.plankalkul"
+    },
+    {
+      "match": "=>|->|<=|>=|!=|[+*/<>=!&|\\-]|[⇒→≤≥≠∧∨¬×÷−∈]",
+      "name": "keyword.operator.plankalkul"
+    },
+    {
+      "match": "[()\\[\\]{}]",
+      "name": "punctuation.section.plankalkul"
+    },
+    {
+      "match": "[,;:]",
+      "name": "punctuation.separator.plankalkul"
+    }
+  ]
+}

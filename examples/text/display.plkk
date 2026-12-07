@@ -1,0 +1,18 @@
+// Display a message, then each list element during execution.
+// Run: plankalkul examples/text/display.plkk
+// Output:
+//   Hello world
+//   3
+//   5
+//   6
+FUNC Show(V0[:LIST<i>]) => () {
+    DISPLAY('Hello world')
+    W1(V0[:LIST<i>]) => value {
+        DISPLAY(value)
+    }
+}
+
+// Run this file without command-line inputs to execute this example.
+MAIN RunExample() => () {
+    Show(LIST<i>(3, 5, 6)) => ()
+}

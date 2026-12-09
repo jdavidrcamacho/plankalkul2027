@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plankalkul2027"
-version = "0.12.9"
+version = "0.12.10"
 description = "Plankalkül 2027: A parser and interpreter for a flattened Plankalkül notation"
 readme = "README.md"
 requires-python = ">=3.10,<4.0"

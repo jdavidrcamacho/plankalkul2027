@@ -25,6 +25,20 @@ def test_formatter_preserves_comments_literals_and_behavior():
     assert execute(parse_source(result))[1] == execute(parse_source(source))[1]
 
 
+def test_formatter_preserves_unicode_line_separator_in_literals_and_comments():
+    source = (
+        "MAIN Run()=>R0[:s]{\n"
+        "  // keep\u2028this comment\n"
+        "  'first\u2028second'=>R0[:s]\n"
+        "}\n"
+    )
+    result = format_source(source)
+    assert "// keep\u2028this comment" in result
+    assert "'first\u2028second'" in result
+    assert execute(parse_source(result))[1] == ["first\u2028second"]
+    assert format_source(result) == result
+
+
 def test_formatter_preserves_all_bundled_source_tokens():
     root = Path(__file__).resolve().parents[1]
     for directory in (root / "examples", root / "plankalkul/resources"):

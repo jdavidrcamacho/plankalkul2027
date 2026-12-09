@@ -65,10 +65,11 @@ def format_source(source: str) -> str:
         ParseError: If the source has invalid syntax.
     """
     parse_source(source)
-    lines = source.splitlines(keepends=True)
     offsets = [0]
-    for line in lines:
-        offsets.append(offsets[-1] + len(line))
+    # The lexer advances line numbers only at LF.
+    for index, character in enumerate(source):
+        if character == "\n":
+            offsets.append(index + 1)
     output: list[str] = []
     current = ""
     indent = 0
@@ -86,11 +87,11 @@ def format_source(source: str) -> str:
         start = offsets[token.line - 1] + token.column - 1
         gap = source[cursor:start]
         # Token locations let us retain comments without interpreting their text.
-        for part in gap.splitlines(keepends=True):
+        for line_index, part in enumerate(gap.split("\n")):
+            if line_index:
+                flush()
             if "//" in part:
                 current += ("  " if current else "") + part[part.index("//") :].rstrip()
-            if part.endswith(("\n", "\r")):
-                flush()
         if token.kind == "EOF":
             flush()
             break

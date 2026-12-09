@@ -348,37 +348,38 @@ inside public, private, and main plans, for example `Pi - 0.14`.
 - [x] Document any intentional differences from historical Plankalkül introduced by chapter 12.
 - [x] Bump plankalkul version to 0.12.0.
 
-### 13. Publish Plankalkul 1.0
+### 13. Publish Plankalkul 1.0 on PyPI
 
 - [x] Confirm that sections 1–12 are complete.
 - [ ] Define the compatibility guarantees for version 1.0.
-- [ ] Select supported Debian and Ubuntu releases whose system Python meets
-Plankalkul's requirement. Verify that each release's packaged `regex` version
-works with Plankalkul, and align the Python dependency constraint with the
-versions supported by the APT package.
-- [ ] Check for package-name conflicts on the supported Debian and Ubuntu
-releases. Use `plankalkul` as the APT package name if available; otherwise use
-`plankalkul2027`. Keep `plankalkul` as the installed command in either case.
-- [ ] Update all version references to 1.0.0.
-- [ ] Prepare release notes and verify Debian package metadata, including the
-chosen package name, version, description, and dependencies.
-- [ ] Build a Debian source package and a standards-compliant,
-architecture-independent (`Architecture: all`) binary package that installs
-the `plankalkul` command.
-    - [ ] Use only the distribution-supported system Python; never replace or upgrade it outside APT.
-    - [ ] Install Plankalkul only into Debian-managed paths; never overwrite files owned by the system Python.
-    - [ ] Declare compatible system Python and every runtime library as APT dependencies so APT rejects unsupported environments; never run pip during installation or upgrade.
-- [ ] Test package installation, upgrade, execution, and removal in clean
-environments for every supported Debian and Ubuntu release.
-- [ ] Create a signed APT repository for the supported releases. Document how
-to add its HTTPS source and signing key with `Signed-By`, then run `apt update`.
-- [ ] Automate package builds and signed APT repository publication through
-protected GitHub Actions jobs triggered by a protected 1.0.0 tag.
-- [ ] Install from the published APT repository on every supported release with
-`sudo apt install plankalkul` or, if that name was unavailable,
-`sudo apt install plankalkul2027`. Verify the CLI, REPL, examples, standard
-library, upgrade, and removal.
-- [ ] Create the GitHub 1.0.0 release after the APT installation checks pass.
+- [ ] Confirm that `plankalkul2027` is available on PyPI and TestPyPI or that
+  the maintainers control the existing projects. Keep `plankalkul` as the
+  installed command and Python import name.
+- [ ] Set the release version to `1.0.0` in `pyproject.toml`, update the
+  lock file and any version references, and prepare release notes.
+- [ ] Review the package metadata, including the license, project links,
+  supported Python versions, and runtime dependencies. Verify that `regex`
+  can be installed from PyPI on the supported Python versions and platforms.
+- [ ] Build a wheel and source distribution in CI. Install Twine in the
+  release job and run `twine check --strict dist/*`. Verify that both
+  artifacts install in clean environments outside the checkout and include
+  the grammar, bundled standard library, and `plankalkul` command.
+- [ ] Configure PyPI and TestPyPI Trusted Publishers for the GitHub Actions
+  workflow, using a pending publisher for each new project. Use separate
+  GitHub environments for each index. Publish the artifacts from the build
+  job with the PyPA publishing action and grant `id-token: write` only to
+  the publishing jobs. Restrict production publishing to protected release
+  tags. [PyPI Trusted Publishing guide](https://docs.pypi.org/trusted-publishers/using-a-publisher/)
+- [ ] Publish a release candidate such as `1.0.0rc1` to TestPyPI. Install
+  the candidate from TestPyPI in a fresh virtual environment with its runtime
+  dependencies installed from PyPI. Smoke-test `plankalkul --version`, a
+  representative program, the REPL, and a standard-library import.
+- [ ] Tag `v1.0.0` after CI and the TestPyPI rehearsal pass. Publish the
+  validated wheel and source distribution for that tag to PyPI, then verify
+  `python -m pip install plankalkul2027==1.0.0` and the CLI from a clean
+  virtual environment.
+- [ ] Update the README to show `python -m pip install plankalkul2027` for
+  users and publish the GitHub release notes after the PyPI install passes.
 
 ### 14. Investigate remaining historical extensions
 

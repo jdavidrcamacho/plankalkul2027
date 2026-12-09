@@ -157,10 +157,12 @@ jobs:
         run: python -m pip install --disable-pip-version-check poetry==2.4.1
       - name: Install dependencies
         run: poetry install --no-interaction --all-groups
+      - name: Install Twine
+        run: python -m pip install --disable-pip-version-check twine==6.2.0
       - name: Build and validate distributions
         run: |
           poetry build
-          poetry run twine check dist/*
+          python -m twine check dist/*
       - name: Upload release distributions
         uses: actions/upload-artifact@v4
         with:

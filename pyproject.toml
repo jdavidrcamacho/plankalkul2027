@@ -1,14 +1,19 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "plankalkul2027"
-version = "0.12.10"
+version = "1.0.0"
 description = "Plankalkül 2027: A parser and interpreter for a flattened Plankalkül notation"
 readme = "README.md"
+license-files = ["LICENSE"]
 requires-python = ">=3.10,<4.0"
 dependencies = ["regex==2026.7.19"]
+
+[project.urls]
+Repository = "https://github.com/jdavidrcamacho/plankalkul2027"
+Issues = "https://github.com/jdavidrcamacho/plankalkul2027/issues"
 
 [project.scripts]
 plankalkul = "plankalkul.cli:main"

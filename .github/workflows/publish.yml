@@ -1,0 +1,76 @@
+name: Publish 1.0.0 to PyPI
+
+on:
+  schedule:
+    - cron: '0 1 1 1 *'
+      timezone: Europe/Lisbon
+
+permissions: {}
+
+jobs:
+  release-artifacts:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run-id: ${{ steps.ci.outputs.run-id }}
+    steps:
+      - name: Check release date
+        id: date
+        run: |
+          if [ "$(TZ=Europe/Lisbon date +%F)" = 2027-01-01 ]; then
+            echo "release-day=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Resolve release tag
+        if: steps.date.outputs.release-day == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v1.0.0
+          persist-credentials: false
+      - name: Find a successful protected-tag CI run
+        id: ci
+        if: steps.date.outputs.release-day == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          runs=$(gh api --paginate --method GET \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f event=push -f status=success -f head_sha="$commit" \
+            --jq '.workflow_runs[].id')
+          for run_id in $runs; do
+            artifact=$(gh api --method GET \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts" \
+              -f name=plankalkul-v1.0.0-release \
+              --jq '.artifacts[] | select(.name == "plankalkul-v1.0.0-release" and .expired == false) | .id')
+            if [ -n "$artifact" ]; then
+              echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::No successful CI run has unexpired artifacts for the protected v1.0.0 tag."
+          exit 1
+
+  publish-pypi:
+    needs: release-artifacts
+    if: needs.release-artifacts.outputs.run-id != ''
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      actions: read
+      id-token: write
+    steps:
+      - name: Download validated distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: plankalkul-v1.0.0-release
+          path: dist
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.release-artifacts.outputs.run-id }}
+      - name: Verify the release version
+        run: |
+          test -f dist/plankalkul2027-1.0.0-py3-none-any.whl
+          test -f dist/plankalkul2027-1.0.0.tar.gz
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

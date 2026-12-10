@@ -28,7 +28,14 @@ The implementation started based on the works of
 Plankalkül 2027 requires Python 3.10 or newer releases. The distribution is named
 `Plankalkul2027`, while the command and Python module are named `plankalkul`.
 
-Once you have cloned the repository, you can install it with:
+Once the 1.0 release is available on PyPI, install it with:
+
+```console
+python -m pip install plankalkul2027
+plankalkul --version
+```
+
+To install from a local checkout, run:
 
 ```console
 python -m pip install .
@@ -351,35 +358,28 @@ inside public, private, and main plans, for example `Pi - 0.14`.
 ### 13. Publish Plankalkul 1.0 on PyPI
 
 - [x] Confirm that sections 1–12 are complete.
-- [ ] Define the compatibility guarantees for version 1.0.
-- [ ] Confirm that `plankalkul2027` is available on PyPI and TestPyPI or that
-  the maintainers control the existing projects. Keep `plankalkul` as the
-  installed command and Python import name.
-- [ ] Set the release version to `1.0.0` in `pyproject.toml`, update the
-  lock file and any version references, and prepare release notes.
-- [ ] Review the package metadata, including the license, project links,
-  supported Python versions, and runtime dependencies. Verify that `regex`
-  can be installed from PyPI on the supported Python versions and platforms.
-- [ ] Build a wheel and source distribution in CI. Install Twine in the
-  release job and run `twine check --strict dist/*`. Verify that both
-  artifacts install in clean environments outside the checkout and include
-  the grammar, bundled standard library, and `plankalkul` command.
-- [ ] Configure PyPI and TestPyPI Trusted Publishers for the GitHub Actions
-  workflow, using a pending publisher for each new project. Use separate
-  GitHub environments for each index. Publish the artifacts from the build
-  job with the PyPA publishing action and grant `id-token: write` only to
-  the publishing jobs. Restrict production publishing to protected release
-  tags. [PyPI Trusted Publishing guide](https://docs.pypi.org/trusted-publishers/using-a-publisher/)
-- [ ] Publish a release candidate such as `1.0.0rc1` to TestPyPI. Install
-  the candidate from TestPyPI in a fresh virtual environment with its runtime
-  dependencies installed from PyPI. Smoke-test `plankalkul --version`, a
-  representative program, the REPL, and a standard-library import.
-- [ ] Tag `v1.0.0` after CI and the TestPyPI rehearsal pass. Publish the
-  validated wheel and source distribution for that tag to PyPI, then verify
+- [x] Define the 1.x compatibility guarantees in the
+  [release notes](RELEASE_NOTES.md).
+- [x] Confirm that `plankalkul2027` is available on PyPI. Keep `plankalkul`
+  as the installed command and Python import name.
+- [x] Set the release version to `1.0.0`, validate the dependency lock, and
+  prepare the [release notes](RELEASE_NOTES.md).
+- [x] Review the package metadata, including the license file, project links,
+  supported Python versions, and runtime dependency.
+- [x] Add CI jobs to build the wheel and source distribution, run strict Twine
+  checks, and smoke-test both in clean environments outside the checkout.
+- [ ] Confirm the GitHub Actions package checks pass across the supported
+  Python matrix, including installation of `regex` from PyPI on CI runners.
+- [x] Schedule `publish.yml` for January 1, 2027 at 01:00 Lisbon time and
+  require validated artifacts from CI on the protected `v1.0.0` tag.
+- [ ] Configure the GitHub `pypi` environment, tag ruleset, and pending
+  Trusted Publisher. [Release setup](CONTRIBUTING.md#publishing-100-to-pypi)
+- [ ] Tag `v1.0.0` and confirm tag CI passes before the scheduled publish.
+  After the wheel and source distribution are published to PyPI, verify
   `python -m pip install plankalkul2027==1.0.0` and the CLI from a clean
   virtual environment.
-- [ ] Update the README to show `python -m pip install plankalkul2027` for
-  users and publish the GitHub release notes after the PyPI install passes.
+- [x] Document the PyPI install command in the README.
+- [ ] Publish the GitHub release notes after the PyPI install passes.
 
 ### 14. Investigate remaining historical extensions
 

@@ -373,7 +373,7 @@ inside public, private, and main plans, for example `Pi - 0.14`.
 - [x] Schedule `publish.yml` for January 1, 2027 at 01:00 Lisbon time and
   require validated artifacts from CI on the protected `v1.0.0` tag.
 - [ ] Configure the GitHub `pypi` environment, tag ruleset, and pending
-  Trusted Publisher. [Release setup](CONTRIBUTING.md#publishing-100-to-pypi)
+  Trusted Publisher.
 - [ ] Tag `v1.0.0` and confirm tag CI passes before the scheduled publish.
   After the wheel and source distribution are published to PyPI, verify
   `python -m pip install plankalkul2027==1.0.0` and the CLI from a clean

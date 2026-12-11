@@ -26,7 +26,7 @@
 A Modern Implementation of Plankalkül\\
 \vspace{0.5cm}
 \large Language Design, Execution Model, and Practical Guide\\
-\large version 0.12.9\vfill}
+\large version 1.0.0\vfill}
 
 \author{J. D. R. Camacho}
 \date{}
@@ -124,7 +124,18 @@ limits.
 The Plankalkül implementation in this work requires Python~3.10 or newer releases. Its only runtime dependency
 is the \code{regex} package, used to implement the selected Unicode text profile.
 
-\subsection{Online repository}
+\subsection{Install from PyPI}
+
+Once version~1.0.0 is available on PyPI, install Plankalkül 2027 from your
+terminal. If you use a virtual environment, activate it before installing and
+running the command.
+
+\begin{lstlisting}[style=console]
+python -m pip install plankalkul2027
+plankalkul --version
+\end{lstlisting}
+
+\subsection{Install from a local checkout}
 
 If you downloaded the GitHub repository, then from the project directory, you can install \emph{Plankalkül 2027} by running in the terminal:
 
@@ -138,13 +149,28 @@ If you wish, there is also a make utility command to install \emph{Plankalkül 2
 make install-plankalkul
 \end{lstlisting}
 
-\subsection{Software package}
-
-\textcolor{red}{TODO: .deb package}
-
 \subsection{Command line interface}
 
 With the installation finished, you can use the terminal to run \code{plankalkul -h} for help and \code{plankalkul --version} (or \code{plankalkul -v}) to check the installed version. Neither needs a source file. The CLI requires a \code{.plkk} file and runs its main plans in order, with each result printed on its own line.
+
+To try the command without a repository checkout, save the following as
+\code{hello.plkk}.
+
+\begin{lstlisting}[style=plkk]
+MAIN Hello() => R0[:s] {
+    DISPLAY('Hello, world!')
+    'done' => R0[:s]
+}
+\end{lstlisting}
+
+Run the program from the directory where you saved it.
+
+\begin{lstlisting}[style=console]
+plankalkul hello.plkk
+\end{lstlisting}
+
+The program displays \code{Hello, world!} and then prints the result
+\code{'done'}.
 
 You can also try and run one of the many examples available in the repository by typing \code{plankalkul} followed by the path to the file, e.g.:
 
@@ -167,8 +193,8 @@ plankalkul examples/modules/use-factorial.plkk --import-root examples/modules
 
 \subsection{Distribution and developer tools}
 \label{chapter3.1}
-To differentiate this work from any other plankalkül implementation available on the internet, we named this distribution \code{Plankalkul2027}, while the command and module are named
-\code{plankalkul}.
+The PyPI distribution is named \code{plankalkul2027}. The terminal command
+and Python module are both named \code{plankalkul}.
 
 \subsubsection{AST and formatting}
 \begin{lstlisting}[style=console]
@@ -181,7 +207,8 @@ plankalkul example.plkk --format --write
 The AST viewer prints JSON node classes, declaration kinds, interfaces, and
 bodies. Neither AST inspection nor formatting loads imports or executes code.
 The formatter uses four-space blocks and ASCII operators, preserves comments
-and literal spellings, and normalises whitespace. By default it writes to
+and literal spellings (including Unicode line separators within them), and
+normalises whitespace. By default it writes to
 stdout. \code{--check} returns 1 when formatting differs, otherwise 0;
 \code{--write} updates the file only after syntax and token checks. Invalid
 source is not rewritten. Formatting is idempotent.

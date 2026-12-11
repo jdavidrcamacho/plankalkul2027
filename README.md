@@ -368,18 +368,21 @@ inside public, private, and main plans, for example `Pi - 0.14`.
   supported Python versions, and runtime dependency.
 - [x] Add CI jobs to build the wheel and source distribution, run strict Twine
   checks, and smoke-test both in clean environments outside the checkout.
-- [ ] Confirm the GitHub Actions package checks pass across the supported
+- [x] Confirm the GitHub Actions package checks pass across the supported
   Python matrix, including installation of `regex` from PyPI on CI runners.
 - [x] Schedule `publish.yml` for January 1, 2027 at 01:00 Lisbon time and
   require validated artifacts from CI on the protected `v1.0.0` tag.
-- [ ] Configure the GitHub `pypi` environment, tag ruleset, and pending
-  Trusted Publisher.
+- [x] Create the GitHub `pypi` environment.
+- [ ] Verify the environment settings, activate the tag ruleset, and configure
+  the pending Trusted Publisher. See the [release runbook](CONTRIBUTING.md#publishing-100-to-pypi).
 - [ ] Tag `v1.0.0` and confirm tag CI passes before the scheduled publish.
   After the wheel and source distribution are published to PyPI, verify
   `python -m pip install plankalkul2027==1.0.0` and the CLI from a clean
   virtual environment.
 - [x] Document the PyPI install command in the README.
-- [ ] Publish the GitHub release notes after the PyPI install passes.
+- [x] Automate the PyPI install and CLI checks before publishing the tagged
+  release notes on GitHub.
+- [ ] Confirm the PyPI distribution and GitHub Release are live.
 
 ### 14. Investigate remaining historical extensions
 

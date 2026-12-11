@@ -75,3 +75,35 @@ Explain the problem, the chosen behavior, and how it was verified. Keep commits
 focused, avoid unrelated formatting changes, and mention any checks that could
 not be run. A merge request is ready when its tests, examples, quality checks,
 documentation checks, and applicable editor checks pass in GitHub Actions.
+
+---
+## Publishing 1.0.0 to PyPI
+
+The release is scheduled for January 1, 2027 at 01:00 Lisbon time. Merge the
+release branch into `main` first so GitHub uses the scheduled workflow from
+its default branch.
+
+1. In GitHub, verify the `pypi` environment has no required reviewers or wait
+   timer. If deployment branches are restricted, allow `main`.
+2. Create an active tag ruleset for exactly `v1.0.0`. Restrict updates and
+   deletions so the validated tag stays fixed. Leave creation available to the
+   maintainer pushing the release tag.
+3. In [PyPI account publishing](https://pypi.org/manage/account/publishing/),
+   add a pending GitHub publisher for project `plankalkul2027`, owner
+   `jdavidrcamacho`, repository `plankalkul2027`, workflow `publish.yml`,
+   and environment `pypi`.
+4. After the merge, fetch `main` and tag the merged commit. Push `v1.0.0`
+   explicitly. In the successful tag run of **CI** (`ci.yml`), confirm the
+   `plankalkul-v1.0.0-release` artifact exists. The generic
+   `plankalkul-distributions` artifact is used for CI installation checks.
+5. On **Publish 1.0.0 to PyPI**, choose **Run workflow** on `main` with
+   **publish** unchecked to verify the tag artifact before the release.
+   The schedule uploads the validated bundle, installs the resulting public
+   package in a clean environment, checks the CLI, and publishes the tagged
+   `RELEASE_NOTES.md` as a GitHub Release.
+
+If the schedule is missed, run the same workflow on `main` with **publish**
+checked once the release time has passed. If an attestation service returns
+an HTTP 500 before upload, check PyPI for any uploaded files and retry the
+failed job if none exist. If PyPI succeeded and a later job failed, rerun
+only the failed jobs. Check both PyPI files and the GitHub Release afterward.

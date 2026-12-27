@@ -5,7 +5,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 [![license: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 
-Plankalkul2027 is a modern implementation of Konrad Zuse's Plankalkül programming
+Plankalkül 2027 is a modern implementation of Konrad Zuse's Plankalkül programming
 language using a practical one-dimensional syntax. It includes a parser,
 semantic and type analysis, an interpreter, developer tools, a standard
 library, and a VS Code extension.

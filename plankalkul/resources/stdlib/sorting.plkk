@@ -247,10 +247,7 @@ FUNC CountingSort(V0[:LIST<i>]) => R0[:LIST<i>] {
         MINIMUM(V0[:LIST<i>]) => Z1[:i]
         MAXIMUM(V0[:LIST<i>]) => Z2[:i]
         Z2[:i] - Z1[:i] + 1 => Z3[:CountingRange]
-        LIST<i>() => Z4[:LIST<i>]
-        W3(0, Z3[:CountingRange]) => index {
-            CONCAT(Z4[:LIST<i>], LIST<i>(0)) => Z4[:LIST<i>]
-        }
+        ARRAY<n*i>(Z3[:CountingRange], 0) => Z4[:n*i]
         W1(V0[:LIST<i>]) => value {
             Z4[value - Z1[:i] :i] + 1 => Z4[value - Z1[:i] :i]
         }
@@ -263,12 +260,11 @@ FUNC CountingSort(V0[:LIST<i>]) => R0[:LIST<i>] {
     Z0[:LIST<i>] => R0[:LIST<i>]
 }
 
-// Perform stable binary digit passes; subtraction extracts bits exactly.
-FUNC RadixSort(V0[:LIST<i>]) => R0[:LIST<i>] {
-    V0[:LIST<i>] => Z0[:LIST<i>]
+// Perform stable binary digit passes; exact division extracts each bit.
+FUNC RadixSort(V0[:LIST<NonNegativeInteger>]) => R0[:LIST<i>] {
+    V0[:LIST<NonNegativeInteger>] => Z0[:LIST<i>]
     0 => Z1[:i]
     W1(Z0[:LIST<i>]) => value {
-        value => Z2[:NonNegativeInteger]
         (value > Z1[:i]) -> { value => Z1[:i] }
     }
     1 => Z3[:i]
@@ -278,15 +274,7 @@ FUNC RadixSort(V0[:LIST<i>]) => R0[:LIST<i>] {
             LIST<i>() => Z4[:LIST<i>]
             LIST<i>() => Z5[:LIST<i>]
             W1(Z0[:LIST<i>]) => value {
-                value => Z6[:i]
-                #f => Z7[:b]
-                W {
-                    (Z6[:i] < Z3[:i]) -> FIN
-                    (Z6[:i] >= Z3[:i]) -> {
-                        Z6[:i] - Z3[:i] => Z6[:i]
-                        !Z7[:b] => Z7[:b]
-                    }
-                }
+                MOD(DIV(value, Z3[:i]), 2) = 1 => Z7[:b]
                 Z7[:b] -> { CONCAT(Z5[:LIST<i>], LIST<i>(value)) => Z5[:LIST<i>] }
                 !Z7[:b] -> { CONCAT(Z4[:LIST<i>], LIST<i>(value)) => Z4[:LIST<i>] }
             }

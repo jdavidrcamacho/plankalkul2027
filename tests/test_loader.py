@@ -688,11 +688,10 @@ LIBRARY_EXAMPLES = json.loads(
 )
 
 
-# Documentation coverage below checks all names; execute one example per module.
 @pytest.mark.parametrize(
     "example",
-    list({row["module"]: row for row in LIBRARY_EXAMPLES}.values()),
-    ids=lambda row: row["module"],
+    LIBRARY_EXAMPLES,
+    ids=lambda row: f"{row['module']}-{row['plan']}",
 )
 def test_documented_standard_library_examples(example):
     linked = standard_module(example["module"])
@@ -711,6 +710,7 @@ def test_documented_examples_cover_every_nonconstant_library_plan():
         for path in root.glob("*.plkk")
         if path.stem != "constants"
         for plan in parse_source(path.read_text()).plans
+        if plan.kind != "PLAN"
     }
     documented = {(row["module"], row["plan"]) for row in LIBRARY_EXAMPLES}
     assert len(documented) == len(LIBRARY_EXAMPLES)

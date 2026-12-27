@@ -10,8 +10,8 @@ from typing import Protocol, cast
 from . import ast
 from .errors import ModuleError, ParseError, SemanticError
 from .named_types import resolve_source_types
-from .parser import parse_source
-from .semantic import validate
+from .parser import Parser
+from .semantic import analyze_source
 
 
 @dataclass(frozen=True)
@@ -97,7 +97,8 @@ class _FileResolver:
 class _Linker:
     """Build a flattened, type-checked source graph from explicit modules."""
 
-    def __init__(self, resolver: ModuleResolver | None):
+    def __init__(self, resolver: ModuleResolver | None, expression: str | None = None):
+        self.expression = expression
         self.resolver = resolver
         self.standard_library: _PackageResolver | None = None
         self.modules: dict[str, _LinkedModule] = {}
@@ -111,7 +112,7 @@ class _Linker:
             tuple(self.ordered_plans),
             entry_plans=tuple(plan.name for plan in root.plans if plan.kind != "PLAN"),
         )
-        validate(result)
+        analyze_source(result, resolved=True)
         return result
 
     def _module(
@@ -128,10 +129,14 @@ class _Linker:
             cycle = self.active[self.active.index(identity) :] + [identity]
             raise ModuleError("cyclic module imports: " + " -> ".join(cycle))
 
+        if len(self.active) >= 128:
+            raise ModuleError(f"module import depth exceeds 128 at {identity!r}")
         self.active.append(identity)
         try:
             try:
-                parsed = parse_source(module_source.source)
+                parsed = Parser(module_source.source, filename=identity).parse_source(
+                    expression=self.expression if is_root else None
+                )
             except ParseError as error:
                 raise ModuleError(f"module {identity!r}: {error}") from error
 
@@ -172,7 +177,8 @@ class _Linker:
                                     f"has a type/import name collision for "
                                     f"{local_name!r}"
                                 )
-                            assert isinstance(target, ast.TypeRef)
+                            if not isinstance(target, ast.TypeRef):
+                                raise ModuleError("invalid imported type")
                             imported_types[local_name] = target
                         elif local_name in bindings:
                             raise ModuleError(
@@ -180,7 +186,8 @@ class _Linker:
                                 f"{local_name!r}"
                             )
                         else:
-                            assert isinstance(target, str)
+                            if not isinstance(target, str):
+                                raise ModuleError("invalid imported plan")
                             bindings[local_name] = target
                 except ModuleError as error:
                     selected_names = ", ".join(name.name for name in declaration.names)

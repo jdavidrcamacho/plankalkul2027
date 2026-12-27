@@ -77,6 +77,13 @@ not be run. A merge request is ready when its tests, examples, quality checks,
 documentation checks, and applicable editor checks pass in GitHub Actions.
 
 ---
+## Distribution builds
+
+Poetry resolves the locked development dependencies and builds the release
+artifacts in CI. Setuptools is the PEP 517 backend for pip source installs.
+Keep both package data declarations in sync. Run `poetry build` and install
+both distributions outside the checkout before releasing.
+
 ## Publishing 1.0.0 to PyPI
 
 The release is scheduled for January 1, 2027 at 01:00 Lisbon time. Merge the
@@ -101,6 +108,12 @@ its default branch.
    The schedule uploads the validated bundle, installs the resulting public
    package in a clean environment, checks the CLI, and publishes the tagged
    `RELEASE_NOTES.md` as a GitHub Release.
+
+If the protected artifact expires before publication, re-run the original
+protected tag CI run with all jobs and check the new artifact with the
+unchecked workflow dispatch. If GitHub no longer permits reruns, stop and
+review recovery with the maintainer. Keep the tag fixed. A rebuild may have
+different archive timestamps and must pass all installation checks again.
 
 If the schedule is missed, run the same workflow on `main` with **publish**
 checked once the release time has passed. If an attestation service returns

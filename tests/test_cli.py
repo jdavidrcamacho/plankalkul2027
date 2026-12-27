@@ -1,4 +1,4 @@
-from importlib.metadata import PackageNotFoundError, version
+from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 
 import pytest
@@ -7,11 +7,12 @@ from plankalkul.cli import build_argument_parser, main
 
 
 @pytest.mark.parametrize("flag", ["-v", "--version"])
-def test_cli_prints_installed_version_without_source(flag, capsys):
+def test_cli_prints_installed_version_without_source(flag, capsys, monkeypatch):
+    monkeypatch.setattr("plankalkul.cli.version", lambda name: "1.2.3")
     with pytest.raises(SystemExit) as caught:
         main([flag])
     assert caught.value.code == 0
-    assert capsys.readouterr().out == f"plankalkul {version('Plankalkul2027')}\n"
+    assert capsys.readouterr().out == "plankalkul 1.2.3\n"
 
 
 def test_cli_version_without_installed_metadata(monkeypatch, capsys):

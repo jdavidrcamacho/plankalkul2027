@@ -12,12 +12,11 @@ from typing import Any
 
 from . import ast
 from .errors import ExecutionError, PlankalkulError
-from .lexer import tokenize
+from .expressions import compile_expression
 from .loader import ModuleSource, load_module
 from .output import error_label, format_value
-from .parser import parse_source
-from .runtime import Memory, TraceEvent, execute
-from .typecheck import TypeChecker
+from .parser import Parser, parse_source
+from .runtime import Memory, TraceEvent, compile_source
 
 
 def inspect_json(value: object) -> str:
@@ -64,12 +63,9 @@ def format_source(source: str) -> str:
     Raises:
         ParseError: If the source has invalid syntax.
     """
-    parse_source(source)
-    offsets = [0]
-    # The lexer advances line numbers only at LF.
-    for index, character in enumerate(source):
-        if character == "\n":
-            offsets.append(index + 1)
+    source = source.replace("\r\n", "\n").replace("\r", "\n")
+    parser = Parser(source)
+    parser.parse_source()
     output: list[str] = []
     current = ""
     indent = 0
@@ -83,8 +79,8 @@ def format_source(source: str) -> str:
         current = ""
         previous = ""
 
-    for token in tokenize(source):
-        start = offsets[token.line - 1] + token.column - 1
+    for token in parser.tokens:
+        start = token.start
         gap = source[cursor:start]
         # Token locations let us retain comments without interpreting their text.
         for line_index, part in enumerate(gap.split("\n")):
@@ -95,23 +91,8 @@ def format_source(source: str) -> str:
         if token.kind == "EOF":
             flush()
             break
-        raw = token.value
-        end = start + len(raw)
-        if token.kind == "STRING":
-            end = start + 1
-            while end < len(source):
-                if source[end] == "\\":
-                    end += 2
-                elif source[end] == "'":
-                    end += 1
-                    break
-                else:
-                    end += 1
-            raw = source[start:end]
-        elif source[start] not in raw[:1]:
-            # An alias occupies one character, even for a two-character spelling.
-            end = start + 1
-        cursor = end
+        raw = source[start : token.end] if token.kind == "STRING" else token.value
+        cursor = token.end
         if raw == "}":
             flush()
             indent -= 1
@@ -128,11 +109,12 @@ def format_source(source: str) -> str:
     result = "\n".join(output) + "\n"
     # Locations are metadata, not syntax. Compare the actual token stream to ensure
     # comment handling and whitespace never change a program's meaning.
-    if [(t.kind, t.value) for t in tokenize(result)] != [
-        (t.kind, t.value) for t in tokenize(source)
+    formatted = Parser(result)
+    if [(t.kind, t.value) for t in formatted.tokens] != [
+        (t.kind, t.value) for t in parser.tokens
     ]:
         raise ValueError("formatting would change source tokens")
-    parse_source(result)
+    formatted.parse_source()
     return result
 
 
@@ -173,9 +155,9 @@ def run_mains(
         raise ExecutionError(
             "no matching MAIN plan; only root MAIN plans " "can run from the CLI"
         )
-    memory = Memory()
+    compiled = compile_source(source)
     for selected in mains:
-        memory, outputs = execute(source, plan=selected.name, output=write, trace=trace)
+        memory, outputs = compiled.run(plan=selected.name, output=write, trace=trace)
         for value in outputs:
             write(format_value(value, quote_text=True))
         if inspect_memory is not None:
@@ -226,6 +208,7 @@ def repl(
         repl_version = "unknown"
     write(f"Welcome to Plankalkul2027 {repl_version} REPL.")
     write("")
+    lines = [source]
     write("Enter :help to list available commands.")
     while True:
         try:
@@ -242,51 +225,37 @@ def repl(
                     ":memory, :clear, :quit, :exit"
                 )
             elif command == ":clear":
-                source, memory = "", Memory()
+                lines, memory = [], Memory()
             elif command == ":memory":
                 write(inspect_json(memory.values))
             elif command == ":ast":
-                write(inspect_json(parse_source(source)))
+                write(inspect_json(parse_source("".join(lines))))
             elif command == ":format":
-                source = format_source(source)
+                source = format_source("".join(lines))
+                lines = [source]
                 write(source.rstrip())
             elif command in {":run", ":eval"}:
-                text = source
-                name = "ReplValue"
+                text = "".join(lines)
                 if command == ":eval":
-                    while name in {t.value for t in tokenize(text)}:
-                        name += "_"
-                    # Infer the expression in a DISPLAY statement first: generic X
-                    # represents a scalar, not an arbitrary list or tuple result.
-                    probe = load_module(
-                        text + f"\nMAIN {name}()=>(){{DISPLAY({argument})}}\n",
-                        identity=str(identity),
-                        resolver=resolve,
+                    compiled = compile_expression(
+                        argument, context=text, identity=str(identity), resolver=resolve
                     )
-                    program = next(item for item in probe.plans if item.name == name)
-                    checker = TypeChecker(program)
-                    checker.check()
-                    assert isinstance(program.body, ast.Block)
-                    display = program.body.statements[0]
-                    assert isinstance(display, ast.Display)
-                    result_type = checker.expression_type(display.value)
-                    text += (
-                        f"\nMAIN {name}()=>R0[:{result_type}]"
-                        f"{{{argument}=>R0[:{result_type}]}}\n"
+                    memory, outputs = compiled.run(output=write, trace=trace)
+                    write(format_value(outputs[0], quote_text=True))
+                else:
+                    linked = load_module(text, identity=str(identity), resolver=resolve)
+                    memory = run_mains(
+                        linked, write, plan=argument or None, trace=trace
                     )
-                linked = load_module(text, identity=str(identity), resolver=resolve)
-                memory = run_mains(
-                    linked,
-                    write,
-                    plan=name if command == ":eval" else argument or None,
-                    trace=trace,
-                )
             elif command.startswith(":"):
                 write("Unknown command; use :help.")
             else:
-                source += line + "\n"
+                lines.append(line + "\n")
         except (PlankalkulError, OSError, ValueError) as error:
             label = error_label(color=write is print and sys.stdout.isatty())
-            write(f"{label} {error}")
+            message = (
+                error.diagnostic() if isinstance(error, PlankalkulError) else str(error)
+            )
+            write(f"{label} {message}")
         except KeyboardInterrupt:
             write("Interrupted; source buffer retained.")

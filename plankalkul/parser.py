@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import NoReturn
 
 from . import ast
 from .errors import ParseError, SemanticError
-from .keywords import RESERVED_WORDS
+from .keywords import ARITIES, RESERVED_WORDS
 from .lexer import Token, tokenize
 from .named_types import resolve_source_types
 
@@ -17,6 +18,7 @@ MULTIPLICATIVE_OPERATORS = {"*", "/"}
 BASE_TYPES = {"i", "u", "b", "f", "c", "s"}
 COLLECTION_KINDS = {"LIST", "SET"}
 COLLECTION_OPERATIONS = {
+    **{name.upper(): count for name, count in ARITIES.items()},
     "IS_STRING": 1,
     "IS_BOOL": 1,
     "IS_FLOAT": 1,
@@ -28,6 +30,8 @@ COLLECTION_OPERATIONS = {
     "MAXIMUM": 1,
     "INSERT": 3,
     "CONCAT": 2,
+    "DIV": 2,
+    "MOD": 2,
 }
 PREDICATE_OPERATIONS = {"FORALL", "EXISTS", "SELECT_ONE", "SELECT_ALL"}
 EXPRESSION_CALLS = {
@@ -45,7 +49,7 @@ class Parser:
         position: Index of the token currently being considered.
     """
 
-    def __init__(self, source: str):
+    def __init__(self, source: str, *, filename: str | None = None):
         """Tokenize source text and initialize the parser position.
 
         Args:
@@ -54,6 +58,8 @@ class Parser:
         Raises:
             ParseError: If tokenization encounters an invalid character.
         """
+        self.filename = filename
+        self._nesting = 0
         self.tokens = tokenize(source)
         self.position = 0
         self.reference_names = {
@@ -74,7 +80,20 @@ class Parser:
         """
         return self.tokens[self.position]
 
-    def parse_source(self) -> ast.SourceFile:
+    def parse_expression(self) -> ast.Expression:
+        """Consume exactly one expression with no trailing statements."""
+        try:
+            expression = self._parse_expression()
+            self._check_depth(expression)
+            self._expect("EOF")
+            return expression
+        except RecursionError as error:
+            token = self.current
+            raise ParseError(
+                "expression nesting too deep", token.line, token.column
+            ) from error
+
+    def parse_source(self, *, expression: str | None = None) -> ast.SourceFile:
         """Parse every plan in one source unit.
 
         Returns:
@@ -84,7 +103,27 @@ class Parser:
             ParseError: If a plan is malformed, a name is duplicated, or the
                 source contains no plans.
         """
-        if self._check("EOF"):
+        try:
+            source = self._parse_source(expression)
+            self._check_depth(source)
+            return source
+        except RecursionError as error:
+            token = self.current
+            raise ParseError(
+                "source nesting too deep", token.line, token.column
+            ) from error
+
+    def _check_depth(self, root: object) -> None:
+        """Also bound left-associated chains built without parser recursion."""
+        for node, depth in ast.walk(root):
+            if depth > 128 or (
+                isinstance(node, ast.TypeRef) and len(node.dimensions) > 128
+            ):
+                self._error("source nesting too deep")
+
+    def _parse_source(self, expression: str | None) -> ast.SourceFile:
+        """Consume the declarations in one source unit."""
+        if expression is None and self._check("EOF"):
             self._error("expected a plan")
 
         imports: list[ast.Import] = []
@@ -105,7 +144,7 @@ class Parser:
                 )
             type_names.add(definition.name)
             type_definitions.append(definition)
-        if self._check("EOF"):
+        if expression is None and self._check("EOF"):
             suffix = "declarations" if type_definitions else "imports"
             self._error(f"expected a plan after {suffix}")
 
@@ -122,6 +161,14 @@ class Parser:
                 self._error_at(name_token, f"duplicate plan name {plan.name!r}")
             names.add(plan.name)
             plans.append(plan)
+        if expression is not None:
+            parser = Parser(expression)
+            parser.reference_names.update(self.reference_names)
+            name = "ReplValue"
+            while name in self.reference_names:
+                name += "_"
+            value = parser.parse_expression()
+            plans.append(ast.Program(name, (), (), ast.Display(value), kind="MAIN"))
         return ast.SourceFile(
             tuple(plans), tuple(imports), type_definitions=tuple(type_definitions)
         )
@@ -246,6 +293,20 @@ class Parser:
         return tuple(variables)
 
     def _parse_statement(self) -> ast.Statement:
+        """Attach the full statement range, including closing delimiters."""
+        first = self.current
+        node = self._statement_body()
+        last = self.tokens[self.position - 1]
+        span = ast.SourceSpan(
+            self.filename,
+            first.line,
+            first.column,
+            last.line,
+            last.column + last.end - last.start,
+        )
+        return replace(node, span=span)
+
+    def _statement_body(self) -> ast.Statement:
         """Parse a block, loop, conditional, assignment, call, or display statement.
 
         Returns:
@@ -353,7 +414,13 @@ class Parser:
         Returns:
             The parsed expression AST.
         """
-        return self._parse_disjunction()
+        if self._nesting >= 64:
+            self._error("expression nesting too deep")
+        self._nesting += 1
+        try:
+            return self._parse_disjunction()
+        finally:
+            self._nesting -= 1
 
     def _parse_disjunction(self) -> ast.Expression:
         """Parse left-associative Boolean disjunction.
@@ -434,6 +501,16 @@ class Parser:
             return ast.Unary("-", self._parse_unary())
         return self._parse_primary()
 
+    def _starts_operation(
+        self, names: set[str] | dict[str, int], delimiter: str
+    ) -> bool:
+        """Recognize a built-in invocation without consuming either token."""
+        return (
+            self._check("IDENTIFIER")
+            and self.current.value in names
+            and self.tokens[self.position + 1].kind == delimiter
+        )
+
     def _parse_primary(self) -> ast.Expression:
         """Parse a literal, parenthesized expression, or variable.
 
@@ -441,7 +518,15 @@ class Parser:
             The parsed primary expression.
         """
         if self._match("NUMBER"):
-            return ast.Number(int(self.tokens[self.position - 1].value))
+            token = self.tokens[self.position - 1]
+            if len(token.value) > 4300:
+                self._error_at(token, "integer literal exceeds 4300 digits")
+            try:
+                return ast.Number(int(token.value))
+            except ValueError as error:
+                raise ParseError(
+                    "invalid or oversized integer literal", token.line, token.column
+                ) from error
         if self._match("FLOAT"):
             token = self.tokens[self.position - 1]
             value = float(token.value)
@@ -458,23 +543,11 @@ class Parser:
             and self.tokens[self.position + 1].kind == "<"
         ):
             return self._parse_array_construction()
-        if (
-            self._check("IDENTIFIER")
-            and self.current.value in COLLECTION_KINDS
-            and self.tokens[self.position + 1].kind == "<"
-        ):
+        if self._starts_operation(COLLECTION_KINDS, "<"):
             return self._parse_collection_literal()
-        if (
-            self._check("IDENTIFIER")
-            and self.current.value in PREDICATE_OPERATIONS
-            and self.tokens[self.position + 1].kind == "("
-        ):
+        if self._starts_operation(PREDICATE_OPERATIONS, "("):
             return self._parse_predicate_expression()
-        if (
-            self._check("IDENTIFIER")
-            and self.current.value in COLLECTION_OPERATIONS
-            and self.tokens[self.position + 1].kind == "("
-        ):
+        if self._starts_operation(COLLECTION_OPERATIONS, "("):
             return self._parse_collection_operation()
         if (
             self._check("IDENTIFIER")
@@ -595,7 +668,7 @@ class Parser:
         name = token.value
 
         if name[0] in "RVZ":
-            if len(name) == 1 or not name[1:].isdigit():
+            if len(name) == 1 or not name[1:].isascii() or not name[1:].isdigit():
                 self._error_at(token, "register variables must be named R#, V#, or Z#")
             if not self._check("["):
                 self._error("register variables require an access/type annotation")
@@ -657,6 +730,7 @@ class Parser:
                 separator != "."
                 or leaf != "0"
                 or not width.isdigit()
+                or len(width) > 4300
                 or width.startswith("0")
             ):
                 self._error_at(
@@ -743,7 +817,43 @@ class Parser:
         raise ParseError(message, token.line, token.column)
 
 
-def parse_source(source: str) -> ast.SourceFile:
+def syntax_errors(source: str) -> list[ParseError]:
+    """Recover at plan boundaries for editors, leaving normal parsing fail-fast."""
+    try:
+        parser = Parser(source)
+    except ParseError as error:
+        return [error]
+    errors: list[ParseError] = []
+    while True:
+        start = parser.position
+        try:
+            parser.parse_source()
+            return errors
+        except ParseError as error:
+            errors.append(error)
+            if parser.position == start and not parser._check("EOF"):
+                parser.position += 1
+            # Synchronize only at a declaration following the failed start.
+            while not parser._check("EOF"):
+                if parser.current.kind == "IDENTIFIER" and parser.current.value in {
+                    "CONS",
+                    "FUNC",
+                    "PLAN",
+                    "MAIN",
+                }:
+                    break
+                parser.position += 1
+            if parser._check("EOF"):
+                return errors
+            parser.lexical_names.clear()
+
+
+def parse_expression(source: str) -> ast.Expression:
+    """Parse a standalone expression without interpreting it."""
+    return Parser(source).parse_expression()
+
+
+def parse_source(source: str, *, filename: str | None = None) -> ast.SourceFile:
     """Parse all plans in one complete Plankalkül source unit.
 
     Args:
@@ -756,7 +866,7 @@ def parse_source(source: str) -> ast.SourceFile:
     Raises:
         ParseError: If lexical or syntactic analysis fails.
     """
-    return Parser(source).parse_source()
+    return Parser(source, filename=filename).parse_source()
 
 
 def parse(source: str, plan: str | None = None) -> ast.Program:

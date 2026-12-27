@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .errors import ParseError
 from .text import is_surrogate, is_unsupported_emoji
@@ -17,14 +17,29 @@ class Token:
         value: Token text, decoded for text literals; EOF uses an empty string.
         line: One-based source line where the token starts.
         column: One-based source column where the token starts.
+        start: Zero-based source character offset.
+        end: Exclusive offset after the original spelling, before decoding.
     """
 
     kind: str
     value: str
     line: int
     column: int
+    start: int = field(default=0, compare=False)
+    end: int = field(default=0, compare=False)
 
 
+ESCAPES = {
+    "\\": "\\",
+    "'": "'",
+    '"': '"',
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "b": "\b",
+    "f": "\f",
+    "0": "\0",
+}
 TWO_CHARACTER_TOKENS = {"=>", "->", "<=", ">=", "!="}
 ONE_CHARACTER_TOKENS = set("()[]{},;:+-*/<>=!&|")
 ASCII_DIGITS = set("0123456789")
@@ -62,10 +77,13 @@ def tokenize(source: str) -> list[Token]:
     column = 1
 
     while index < len(source):
+        start = index
         char = source[index]
 
         if char.isspace():
-            if char == "\n":
+            if char in "\r\n":
+                if source.startswith("\r\n", index):
+                    index += 1
                 line += 1
                 column = 1
             else:
@@ -74,7 +92,7 @@ def tokenize(source: str) -> list[Token]:
             continue
 
         if source.startswith("//", index):
-            while index < len(source) and source[index] != "\n":
+            while index < len(source) and source[index] not in "\r\n":
                 index += 1
                 column += 1
             continue
@@ -92,7 +110,7 @@ def tokenize(source: str) -> list[Token]:
             value: list[str] = []
             while index < len(source) and source[index] != quote:
                 current = source[index]
-                if current == "\n":
+                if current in "\r\n":
                     raise ParseError(
                         f"unterminated {kind.lower()} literal",
                         start_line,
@@ -139,32 +157,34 @@ def tokenize(source: str) -> list[Token]:
                 )
             index += 1
             column += 1
-            tokens.append(Token(kind, "".join(value), start_line, start_column))
+            tokens.append(
+                Token(kind, "".join(value), start_line, start_column, start, index)
+            )
             continue
 
         if char in UNICODE_OPERATORS:
             operator = UNICODE_OPERATORS[char]
             kind = "IDENTIFIER" if operator == "IN" else operator
-            tokens.append(Token(kind, operator, line, column))
+            tokens.append(Token(kind, operator, line, column, start, index + 1))
             index += 1
             column += 1
             continue
 
         pair = source[index : index + 2]
         if pair in TWO_CHARACTER_TOKENS:
-            tokens.append(Token(pair, pair, line, column))
+            tokens.append(Token(pair, pair, line, column, start, index + 2))
             index += 2
             column += 2
             continue
 
         if pair in {"#t", "#f"}:
-            tokens.append(Token("BOOLEAN", pair, line, column))
+            tokens.append(Token("BOOLEAN", pair, line, column, start, index + 2))
             index += 2
             column += 2
             continue
 
         if char in ONE_CHARACTER_TOKENS:
-            tokens.append(Token(char, char, line, column))
+            tokens.append(Token(char, char, line, column, start, index + 1))
             index += 1
             column += 1
             continue
@@ -210,7 +230,9 @@ def tokenize(source: str) -> list[Token]:
                     column += 1
 
             kind = "FLOAT" if is_float else "NUMBER"
-            tokens.append(Token(kind, source[start:index], line, start_column))
+            tokens.append(
+                Token(kind, source[start:index], line, start_column, start, index)
+            )
             continue
 
         if char.isalpha() or char == "_":
@@ -233,12 +255,16 @@ def tokenize(source: str) -> list[Token]:
                     while index < len(source) and source[index] in ASCII_DIGITS:
                         index += 1
                         column += 1
-            tokens.append(Token("IDENTIFIER", source[start:index], line, start_column))
+            tokens.append(
+                Token(
+                    "IDENTIFIER", source[start:index], line, start_column, start, index
+                )
+            )
             continue
 
         raise ParseError(f"unexpected character {char!r}", line, column)
 
-    tokens.append(Token("EOF", "", line, column))
+    tokens.append(Token("EOF", "", line, column, index, index))
     return tokens
 
 
@@ -247,19 +273,8 @@ def _decode_escape(source: str, index: int, line: int, column: int) -> tuple[str
     if index + 1 >= len(source):
         raise ParseError("unterminated escape sequence", line, column)
     marker = source[index + 1]
-    simple = {
-        "\\": "\\",
-        "'": "'",
-        '"': '"',
-        "n": "\n",
-        "r": "\r",
-        "t": "\t",
-        "b": "\b",
-        "f": "\f",
-        "0": "\0",
-    }
-    if marker in simple:
-        return simple[marker], 2
+    if marker in ESCAPES:
+        return ESCAPES[marker], 2
     if marker not in {"u", "U"}:
         raise ParseError(f"unknown escape sequence \\{marker}", line, column)
     digits = 4 if marker == "u" else 8

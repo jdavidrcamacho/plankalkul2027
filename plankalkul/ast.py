@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Iterator
+from dataclasses import dataclass, field, fields, is_dataclass
 from typing import TypeAlias
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class TypeRestriction:
     """A resolved runtime predicate attached to a named type use.
 
@@ -23,7 +24,7 @@ class TypeRestriction:
     array_depth: int = 0
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class TypeRef:
     """A scalar, tuple, or collection type with optional array dimensions.
 
@@ -47,7 +48,7 @@ class TypeRef:
     restrictions: tuple[TypeRestriction, ...] = field(default=(), compare=False)
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class Access:
     """An optional array index paired with its type annotation.
 
@@ -60,7 +61,7 @@ class Access:
     type: TypeRef
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class Variable:
     """A register or dimension variable with access annotations.
 
@@ -73,7 +74,7 @@ class Variable:
     accesses: tuple[Access, ...] = ()
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class Number:
     """An integer or floating-point literal expression.
 
@@ -84,7 +85,7 @@ class Number:
     value: int | float
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class Boolean:
     """A Boolean literal expression.
 
@@ -95,7 +96,7 @@ class Boolean:
     value: bool
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class Character:
     """A literal containing exactly one supported non-emoji Unicode scalar.
 
@@ -106,7 +107,7 @@ class Character:
     value: str
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class String:
     """A literal containing zero or more supported non-emoji Unicode scalars.
 
@@ -117,7 +118,7 @@ class String:
     value: str
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class TupleValue:
     """A heterogeneous tuple literal with two or more components.
 
@@ -128,7 +129,7 @@ class TupleValue:
     items: tuple[Expression, ...]
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class CollectionLiteral:
     """An explicitly typed dynamic list or set literal.
 
@@ -143,7 +144,7 @@ class CollectionLiteral:
     items: tuple[Expression, ...]
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class ArrayConstruction:
     """A fixed-shape array built from sizes and a repeated initializer.
 
@@ -158,7 +159,7 @@ class ArrayConstruction:
     initializer: Expression
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class CollectionOperation:
     """A named operation over one or more dynamic collection expressions.
 
@@ -171,7 +172,7 @@ class CollectionOperation:
     arguments: tuple[Expression, ...]
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class TypePredicate:
     """A runtime scalar-type check returning a Boolean.
 
@@ -184,7 +185,7 @@ class TypePredicate:
     arguments: tuple[Expression, ...]
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class PredicateExpression:
     """A quantified or selecting expression with a lexical element binding.
 
@@ -201,7 +202,7 @@ class PredicateExpression:
     predicate: Expression
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class Unary:
     """An expression with one prefix operator.
 
@@ -214,7 +215,7 @@ class Unary:
     operand: Expression
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class Length:
     """The outermost component count of an array expression.
 
@@ -225,7 +226,7 @@ class Length:
     array: Expression
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class Binary:
     """An expression combining two operands with an operator.
 
@@ -240,7 +241,7 @@ class Binary:
     right: Expression
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class ConstantReference:
     """Read a zero-input CONS declaration by its visible name.
 
@@ -270,8 +271,26 @@ Expression: TypeAlias = (
 )
 
 
-@dataclass(frozen=True)
-class Assignment:
+@dataclass(slots=True, frozen=True)
+class SourceSpan:
+    """One-based source range with an exclusive end position."""
+
+    filename: str | None
+    line: int
+    column: int
+    end_line: int
+    end_column: int
+
+
+@dataclass(slots=True, frozen=True, kw_only=True)
+class Located:
+    """Preserve locations through rewrites without affecting structural equality."""
+
+    span: SourceSpan | None = field(default=None, compare=False, repr=False)
+
+
+@dataclass(slots=True, frozen=True)
+class Assignment(Located):
     """A statement that stores an evaluated value in a variable.
 
     Attributes:
@@ -283,8 +302,8 @@ class Assignment:
     target: Variable
 
 
-@dataclass(frozen=True)
-class Display:
+@dataclass(slots=True, frozen=True)
+class Display(Located):
     """Write one expression value to the execution output stream.
 
     Attributes:
@@ -294,8 +313,8 @@ class Display:
     value: Expression
 
 
-@dataclass(frozen=True)
-class Call:
+@dataclass(slots=True, frozen=True)
+class Call(Located):
     """Invoke a plan and store all returned values.
 
     Attributes:
@@ -309,13 +328,13 @@ class Call:
     targets: tuple[Variable, ...]
 
 
-@dataclass(frozen=True)
-class Fin:
+@dataclass(slots=True, frozen=True)
+class Fin(Located):
     """Terminate the nearest enclosing guarded ``W`` repetition."""
 
 
-@dataclass(frozen=True)
-class If:
+@dataclass(slots=True, frozen=True)
+class If(Located):
     """A statement that conditionally executes another statement.
 
     Attributes:
@@ -327,8 +346,8 @@ class If:
     body: Statement
 
 
-@dataclass(frozen=True)
-class While:
+@dataclass(slots=True, frozen=True)
+class While(Located):
     """A guarded repetition over a block of conditional clauses.
 
     Attributes:
@@ -338,8 +357,8 @@ class While:
     body: Block
 
 
-@dataclass(frozen=True)
-class For:
+@dataclass(slots=True, frozen=True)
+class For(Located):
     """A structured ``W0`` through ``W5`` iteration.
 
     Attributes:
@@ -357,8 +376,8 @@ class For:
     body: Statement
 
 
-@dataclass(frozen=True)
-class Block:
+@dataclass(slots=True, frozen=True)
+class Block(Located):
     """An ordered sequence of statements.
 
     Attributes:
@@ -371,7 +390,7 @@ class Block:
 Statement: TypeAlias = Assignment | Display | Call | Fin | If | While | For | Block
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class Program:
     """A complete top-level Plankalkül program.
 
@@ -394,7 +413,7 @@ class Program:
     module: str = ""
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class TypeDefinition:
     """A top-level named structural type and optional value restriction.
 
@@ -413,7 +432,7 @@ class TypeDefinition:
     column: int = 0
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class ImportName:
     """One selectively imported plan or type and its required local name.
 
@@ -426,7 +445,7 @@ class ImportName:
     alias: str
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class Import:
     """A top-level selective module import.
 
@@ -445,7 +464,7 @@ class Import:
     kind: str = "plan"
 
 
-@dataclass(frozen=True)
+@dataclass(slots=True, frozen=True)
 class SourceFile:
     """All plans declared in one source unit.
 
@@ -461,3 +480,19 @@ class SourceFile:
     imports: tuple[Import, ...] = ()
     entry_plans: tuple[str, ...] | None = None
     type_definitions: tuple[TypeDefinition, ...] = ()
+
+
+def walk(root: object) -> Iterator[tuple[object, int]]:
+    """Yield AST nodes with their depth, skipping location metadata."""
+    stack = [(root, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if isinstance(node, tuple):
+            stack.extend((item, depth) for item in reversed(node))
+        elif is_dataclass(node) and not isinstance(node, type):
+            yield node, depth
+            stack.extend(
+                (getattr(node, f.name), depth + 1)
+                for f in reversed(fields(node))
+                if f.name != "span"
+            )

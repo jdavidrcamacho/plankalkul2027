@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import copy
-import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from . import ast
-from .errors import ExecutionError
+from . import ast, intrinsics, operators
+from .errors import ExecutionError, SemanticError
+from .limits import Budget, ExecutionLimits
 from .named_types import resolve_program_types, resolve_source_types
 from .output import format_value
+from .parser import parse_source
 from .semantic import analyze, analyze_source
+from .type_model import Value as Value
 from .typecheck import (
     RuntimeTypeChecker,
     TypeEnvironment,
@@ -19,8 +21,6 @@ from .typecheck import (
     bit_vector_width,
     is_bit_vector_base,
 )
-
-Value = int | float | bool | str | list["Value"] | tuple["Value", ...] | set["Value"]
 
 
 class _UnresolvedDimension(ExecutionError):
@@ -96,6 +96,7 @@ class TraceEvent:
         phase: enter, before, after, or return.
         statement: AST statement class, or an empty string for call boundaries.
         memory: Copied registers, dimensions, and active lexical loop bindings.
+        span: Statement source range when available.
     """
 
     plan: str
@@ -103,6 +104,7 @@ class TraceEvent:
     phase: str
     statement: str
     memory: dict[str, Value]
+    span: ast.SourceSpan | None = None
 
 
 class Interpreter:
@@ -122,6 +124,11 @@ class Interpreter:
         trace: Callable[[TraceEvent], None] | None = None,
         depth: int = 0,
         environments: dict[str, TypeEnvironment] | None = None,
+        limits: ExecutionLimits | None = None,
+        budget: Budget | None = None,
+        plans: dict[str, ast.Program] | None = None,
+        trace_memory: bool = True,
+        strict_results: bool = False,
     ):
         """Create an interpreter with an isolated copy of optional memory.
 
@@ -134,8 +141,24 @@ class Interpreter:
             trace: Optional observer receiving independent execution snapshots.
             depth: Current call depth for trace events.
             environments: Checked plans shared within one execution.
+            limits: Per-invocation resource limits.
+            budget: Existing budget shared by sibling or nested calls.
+            plans: Linked plans indexed by name.
+            strict_results: Require explicit assignment of all result leaves.
+            trace_memory: Include memory snapshots in trace events.
         """
-        self.memory = (memory or Memory()).copy()
+        self._seed = (memory or Memory()).copy()
+        self.memory = self._seed.copy()
+        self.plans = (
+            plans
+            if plans is not None
+            else ({p.name: p for p in source_file.plans} if source_file else {})
+        )
+        self.limits = limits
+        self._shared_budget = budget
+        self.budget = budget
+        self.trace_memory = trace_memory
+        self.strict_results = strict_results
         self.type_checker: RuntimeTypeChecker | None = None
         self.source_file = source_file
         self.environments = environments
@@ -143,8 +166,7 @@ class Interpreter:
         self.trace = trace
         self.depth = depth
         self.plan_name = ""
-        self.loop_scopes: list[dict[str, Value]] = []
-        self.loop_type_scopes: list[dict[str, ValueType]] = []
+        self.loop_scopes: list[dict[str, tuple[Value, ValueType]]] = []
         self.pending_results: dict[str, set[tuple[int, ...]]] = {}
 
     def run(self, program: ast.Program, inputs: Iterable[Value] = ()) -> list[Value]:
@@ -161,13 +183,38 @@ class Interpreter:
             SemanticError: If the program fails semantic or static type checks.
             ExecutionError: If inputs or an operation are invalid at runtime.
         """
+        self.memory = self._seed.copy()
+        self.loop_scopes.clear()
+        self.pending_results.clear()
+        self._stored_bindings: dict[str, dict[str, str]] = {}
+        self.budget = self._shared_budget or (
+            Budget(self.limits) if self.limits else None
+        )
+        if self.budget:
+            self.budget.check("call_depth", self.depth)
+        try:
+            return self._run(program, inputs)
+        except RecursionError as error:
+            raise ExecutionError("execution nesting too deep") from error
+
+    def _run(self, program: ast.Program, inputs: Iterable[Value]) -> list[Value]:
+        """Bind inputs and execute in a fresh frame."""
+        if self.source_file is not None and self.environments is None:
+            compiled = compile_source(self.source_file)
+            self.source_file = compiled.source
+            self.plans = compiled.plans
+            self.environments = compiled.environments
         if self.environments is not None:
+            if program.name not in self.plans:
+                raise ExecutionError(f"unknown plan {program.name!r}")
+            program = self.plans[program.name]
             environment = self.environments[program.name]
-        elif self.source_file is not None:
-            environment = analyze_source(self.source_file)[program.name]
         else:
-            environment = analyze(program)
-        self.type_checker = RuntimeTypeChecker(environment, self._validate_restriction)
+            program = resolve_program_types(program)
+            environment = analyze(program, resolved=True)
+        self.type_checker = RuntimeTypeChecker(
+            environment, self._validate_restriction, self.budget
+        )
         arguments = list(inputs)
         if len(arguments) != len(program.inputs):
             raise ExecutionError(
@@ -200,45 +247,55 @@ class Interpreter:
         self._observe("return")
         return results
 
-    def _observe(self, phase: str, statement: str = "") -> None:
+    def _observe(self, phase: str, statement: ast.Statement | None = None) -> None:
         """Copy memory only when tracing is enabled; observers cannot mutate it."""
         if self.trace is not None:
-            values = dict(self.memory.values)
-            for scope in self.loop_scopes:
-                values.update(scope)
+            values: dict[str, Value] = {}
+            if self.trace_memory:
+                values.update(self.memory.values)
+                for scope in self.loop_scopes:
+                    values.update({name: pair[0] for name, pair in scope.items()})
             self.trace(
                 TraceEvent(
-                    self.plan_name, self.depth, phase, statement, copy.deepcopy(values)
+                    self.plan_name,
+                    self.depth,
+                    phase,
+                    type(statement).__name__ if statement else "",
+                    copy.deepcopy(values),
+                    statement.span if statement else None,
                 )
             )
 
-    def _execute(self, statement: ast.Statement) -> Value | None:
+    def _execute(self, statement: ast.Statement) -> None:
         """Observe one statement before and after successful execution."""
-        self._observe("before", type(statement).__name__)
-        result = self._execute_statement(statement)
-        self._observe("after", type(statement).__name__)
-        return result
+        if self.budget:
+            self.budget.consume("steps")
+        self._observe("before", statement)
+        try:
+            self._execute_statement(statement)
+        except ExecutionError as error:
+            error.locate(statement.span)
+            raise
+        self._observe("after", statement)
 
-    def _execute_statement(self, statement: ast.Statement) -> Value | None:
+    def _execute_statement(self, statement: ast.Statement) -> None:
         """Execute one statement subtree.
 
         Args:
             statement: Statement to execute.
 
-        Returns:
-            The statement's last value, or ``None`` for an empty block or loop.
-
         Raises:
             ExecutionError: If the statement or a runtime operation is invalid.
         """
         if isinstance(statement, ast.Block):
-            block_result: Value | None = None
             for child in statement.statements:
-                block_result = self._execute(child)
-            return block_result
+                self._execute(child)
+            return
 
         if isinstance(statement, ast.Display):
             text = format_value(self._evaluate(statement.value))
+            if self.budget:
+                self.budget.consume("output_chars", len(text))
             if self.output is None:
                 print(text, flush=True)
             else:
@@ -248,27 +305,27 @@ class Interpreter:
         if isinstance(statement, ast.Assignment):
             value = self._evaluate(statement.value)
             self._assign(statement.target, value)
-            return value
+            return
 
         if isinstance(statement, ast.Call):
             if self.source_file is None:
                 raise ExecutionError("plan calls require source-file context")
-            arguments = [
-                copy.deepcopy(self._evaluate(item)) for item in statement.arguments
-            ]
-            callee = next(
-                plan for plan in self.source_file.plans if plan.name == statement.plan
-            )
+            arguments = [self._evaluate(item) for item in statement.arguments]
+            callee = self.plans[statement.plan]
             child_interpreter = Interpreter(
                 source_file=self.source_file,
                 output=self.output,
                 trace=self.trace,
                 depth=self.depth + 1,
                 environments=self.environments,
+                budget=self.budget,
+                plans=self.plans,
+                trace_memory=self.trace_memory,
+                strict_results=self.strict_results,
             )
             outputs = child_interpreter.run(callee, arguments)
             for target, value in zip(statement.targets, outputs):
-                self._assign(target, copy.deepcopy(value))
+                self._assign(target, value)
             return None
 
         if isinstance(statement, ast.Fin):
@@ -278,7 +335,7 @@ class Interpreter:
             condition = self._evaluate(statement.condition)
             if condition:
                 self._execute(statement.body)
-            return bool(condition)
+            return
 
         if isinstance(statement, ast.While):
             self._execute_guarded_while(statement)
@@ -286,30 +343,27 @@ class Interpreter:
 
         if isinstance(statement, ast.For):
             values, value_type = self._structured_iteration_values(statement)
-            for_result: Value | None = None
             lexical = (
                 statement.variable is not None
                 and not statement.variable.name.startswith("Z")
             )
             if lexical:
-                assert statement.variable is not None
                 self.loop_scopes.append({})
-                self.loop_type_scopes.append({statement.variable.name: value_type})
             try:
                 for value in values:
                     if statement.variable is not None:
                         if lexical:
                             self.loop_scopes[-1][statement.variable.name] = (
-                                copy.deepcopy(value)
+                                value,
+                                value_type,
                             )
                         else:
                             self._assign(statement.variable, value)
-                    for_result = self._execute(statement.body)
+                    self._execute(statement.body)
             finally:
                 if lexical:
                     self.loop_scopes.pop()
-                    self.loop_type_scopes.pop()
-            return for_result
+            return
 
         raise ExecutionError(f"unsupported statement {type(statement).__name__}")
 
@@ -406,6 +460,8 @@ class Interpreter:
                 guard or an invalid top-level clause.
         """
         while True:
+            if self.budget:
+                self.budget.consume("steps")
             matched = False
             try:
                 for clause in statement.body.statements:
@@ -416,7 +472,7 @@ class Interpreter:
                             "W body may contain only guarded commands and Fin"
                         )
                     condition = self._evaluate(clause.condition)
-                    self._require_boolean(condition, "W guard")
+                    operators.require_boolean(condition, "W guard")
                     if condition:
                         matched = True
                         self._execute(clause.body)
@@ -425,7 +481,21 @@ class Interpreter:
             if not matched:
                 return None
 
+    def _bit_width(self, base: str) -> int:
+        """Check the requested width before allocating a mask."""
+        width = bit_vector_width(base)
+        if self.budget:
+            self.budget.check("integer_bits", width)
+        return width
+
     def _evaluate(self, expression: ast.Expression) -> Value:
+        """Enforce the integer limit on intermediate results too."""
+        value = self._evaluate_value(expression)
+        if self.budget and type(value) is int:
+            self.budget.check("integer_bits", value.bit_length())
+        return value
+
+    def _evaluate_value(self, expression: ast.Expression) -> Value:
         """Evaluate an expression against the current memory.
 
         Args:
@@ -440,19 +510,40 @@ class Interpreter:
         if isinstance(expression, ast.ConstantReference):
             if self.source_file is None:
                 raise ExecutionError("CONS references require source-file context")
-            callee = next(
-                plan for plan in self.source_file.plans if plan.name == expression.name
-            )
+            callee = self.plans[expression.name]
+            # Only literal float constants with no contracts are pure by construction.
+            if (
+                self.trace is None
+                and self.budget is None
+                and isinstance(callee.body, ast.Block)
+                and len(callee.body.statements) == 1
+            ):
+                assignment = callee.body.statements[0]
+                if (
+                    isinstance(assignment, ast.Assignment)
+                    and assignment.target == callee.outputs[0]
+                    and isinstance(assignment.value, ast.Number)
+                    and isinstance(assignment.value.value, float)
+                    and self.environments is not None
+                    and not self.environments[callee.name]
+                    .registers[assignment.target.name]
+                    .has_restrictions()
+                ):
+                    return operators.number(assignment.value.value)
             child = Interpreter(
                 source_file=self.source_file,
                 output=self.output,
                 trace=self.trace,
                 depth=self.depth + 1,
                 environments=self.environments,
+                budget=self.budget,
+                plans=self.plans,
+                trace_memory=self.trace_memory,
+                strict_results=self.strict_results,
             )
             return child.run(callee)[0]
         if isinstance(expression, ast.Number):
-            return self._number(expression.value)
+            return operators.number(expression.value)
         if isinstance(expression, ast.Boolean):
             return expression.value
         if isinstance(expression, (ast.Character, ast.String)):
@@ -467,23 +558,13 @@ class Interpreter:
                 ValueType.from_ref(expression.item_type)
             )
             values = [self._evaluate(item) for item in expression.items]
-            for value in values:
-                self.type_checker.check(value, item_type, f"{expression.kind} literal")
-            checked: list[Value] = []
-            for value in values:
-                normalized = self.type_checker.check(
-                    value, item_type, f"{expression.kind} literal"
-                )
-                assert isinstance(normalized, (bool, int, float, str, list, tuple, set))
-                checked.append(normalized)
-            if expression.kind == "list":
-                return copy.deepcopy(checked)
-            try:
-                return set(copy.deepcopy(checked))
-            except TypeError as error:
-                raise ExecutionError(
-                    "set literal contains an unhashable value"
-                ) from error
+            container = ValueType((), "", collection=expression.kind, item=item_type)
+            literal = self.type_checker.check(
+                values, container, f"{expression.kind} literal"
+            )
+            if not isinstance(literal, (list, set)):
+                raise ExecutionError("invalid collection literal")
+            return literal
         if isinstance(expression, ast.TypePredicate):
             value = self._evaluate(expression.arguments[0])
             expected = {
@@ -506,10 +587,10 @@ class Interpreter:
             if expression.operator == "-":
                 operand_type = self._runtime_expression_type(expression.operand)
                 if is_bit_vector_base(operand_type.base):
-                    width = bit_vector_width(operand_type.base)
-                    signed = self._signed_bit_vector(value, width)
-                    return self._wrap_bit_vector(-signed, width)
-                return -self._number(value)
+                    width = self._bit_width(operand_type.base)
+                    signed = operators.signed_bit_vector(value, width)
+                    return operators.wrap_bit_vector(-signed, width)
+                return -operators.number(value)
             raise ExecutionError(f"unknown unary operator {expression.operator!r}")
         if isinstance(expression, ast.Length):
             value = self._evaluate(expression.array)
@@ -528,6 +609,13 @@ class Interpreter:
                     raise ExecutionError(
                         f"operator 'in' requires a list or set, got {right!r}"
                     )
+                if (
+                    isinstance(right, set)
+                    and left_type == right_type.item
+                    and left_type.base in {"i", "u", "b", "s", "c", "f"}
+                    and not left_type.dimensions
+                ):
+                    return left in right
                 return any(
                     self._equal_values(left, left_type, item, right_type.item)
                     for item in right
@@ -570,8 +658,8 @@ class Interpreter:
                     )
                 return left and right if expression.operator == "&" else left or right
             try:
-                left_number = self._number(left)
-                right_number = self._number(right)
+                left_number = operators.number(left)
+                right_number = operators.number(right)
                 if expression.operator == "+":
                     result = left_number + right_number
                 elif expression.operator == "-":
@@ -596,7 +684,7 @@ class Interpreter:
                 raise ExecutionError(
                     f"cannot evaluate {left!r} {expression.operator} {right!r}"
                 ) from error
-            return self._finite_result(result, left, expression.operator, right)
+            return operators.finite_result(result, left, expression.operator, right)
         raise ExecutionError(f"unsupported expression {type(expression).__name__}")
 
     def _construct_array(self, expression: ast.ArrayConstruction) -> Value:
@@ -613,8 +701,13 @@ class Interpreter:
         value = self.type_checker.check(
             self._evaluate(expression.initializer), leaf, "array initializer"
         )
+        slots = 0
         for size in reversed(sizes):
-            assert isinstance(size, int)
+            if not isinstance(size, int):
+                raise ExecutionError("array size must be an integer")
+            slots = size * (1 + slots)
+            if self.budget:
+                self.budget.consume("array_elements", slots)
             value = [copy.deepcopy(value) for _ in range(size)]
         checked = self.type_checker.check(value, value_type, "array construction")
         assert isinstance(checked, list)
@@ -628,6 +721,15 @@ class Interpreter:
         values = [self._evaluate(argument) for argument in expression.arguments]
         operator = expression.operator
         collection = values[0]
+        if operator in intrinsics.ARITIES:
+            return intrinsics.evaluate(operator, values)
+        if operator in {"div", "mod"}:
+            left, right = values
+            if type(left) is not int or type(right) is not int:
+                raise ExecutionError("DIV and MOD require integers")
+            if right == 0:
+                raise ExecutionError("integer division by zero")
+            return left // right if operator == "div" else left % right
         if operator == "length":
             assert isinstance(collection, (list, set))
             return len(collection)
@@ -693,8 +795,8 @@ class Interpreter:
         """
         resolved = self._resolved_value_type(item_type)
         if is_bit_vector_base(resolved.base):
-            width = bit_vector_width(resolved.base)
-            return lambda value: self._signed_bit_vector(value, width)
+            width = self._bit_width(resolved.base)
+            return lambda value: operators.signed_bit_vector(value, width)
         return lambda value: value
 
     def _evaluate_predicate_expression(
@@ -709,26 +811,27 @@ class Interpreter:
             )
         collection_type = self._runtime_expression_type(expression.collection)
         assert collection_type.item is not None
-        items = copy.deepcopy(list(collection))
+        items = collection
         matches: list[Value] = []
         self.loop_scopes.append({})
-        self.loop_type_scopes.append({expression.variable.name: collection_type.item})
         try:
             for item in items:
-                self.loop_scopes[-1][expression.variable.name] = item
+                self.loop_scopes[-1][expression.variable.name] = (
+                    item,
+                    collection_type.item,
+                )
                 result = self._evaluate(expression.predicate)
-                self._require_boolean(
+                operators.require_boolean(
                     result, f"{expression.operator.upper()}() predicate"
                 )
                 if expression.operator == "forall" and not result:
                     return False
                 if expression.operator == "exists" and result:
                     return True
-                if result:
+                if result and expression.operator in {"select_one", "select_all"}:
                     matches.append(copy.deepcopy(item))
         finally:
             self.loop_scopes.pop()
-            self.loop_type_scopes.pop()
         if expression.operator == "forall":
             return True
         if expression.operator == "exists":
@@ -844,131 +947,22 @@ class Interpreter:
 
         bit_vector_base = self._binary_bit_vector_base(left_type, right_type)
         if bit_vector_base is not None:
-            width = bit_vector_width(bit_vector_base)
+            width = self._bit_width(bit_vector_base)
             return self._bit_vector_operand(
                 left, left_type, width
             ) == self._bit_vector_operand(right, right_type, width)
         return left == right
 
     def _runtime_expression_type(self, expression: ast.Expression) -> ValueType:
-        """Infer an already validated expression's current runtime type.
-
-        Args:
-            expression: Expression whose generic bindings are now known.
-
-        Returns:
-            Scalar, tuple, or array type with runtime generic bindings resolved.
-        """
-        if isinstance(expression, ast.ConstantReference):
-            return ValueType((), "f")
-        if isinstance(expression, ast.Number):
-            return ValueType((), "f" if isinstance(expression.value, float) else "i")
-        if isinstance(expression, ast.Boolean):
-            return ValueType((), "b")
-        if isinstance(expression, ast.Character):
-            return ValueType((), "c")
-        if isinstance(expression, ast.String):
-            return ValueType((), "s", text_length=len(expression.value))
-        if isinstance(expression, ast.TupleValue):
-            return ValueType(
-                (),
-                "",
-                tuple(self._runtime_expression_type(x) for x in expression.items),
-            )
-        if isinstance(expression, ast.ArrayConstruction):
-            return self._resolved_value_type(ValueType.from_ref(expression.type))
-        if isinstance(expression, ast.CollectionLiteral):
-            return self._resolved_value_type(
-                ValueType(
-                    (),
-                    "",
-                    (),
-                    expression.kind,
-                    ValueType.from_ref(expression.item_type),
-                )
-            )
-        if isinstance(expression, ast.TypePredicate):
-            return ValueType((), "b")
-        if isinstance(expression, ast.CollectionOperation):
-            operator = expression.operator
-            first = self._runtime_expression_type(expression.arguments[0])
-            if operator == "length":
-                return ValueType((), "u")
-            if operator in {"first", "last", "minimum", "maximum"}:
-                assert first.item is not None
-                return first.item
-            return first
-        if isinstance(expression, ast.PredicateExpression):
-            collection = self._runtime_expression_type(expression.collection)
-            if expression.operator in {"forall", "exists"}:
-                return ValueType((), "b")
-            if expression.operator == "select_one":
-                assert collection.item is not None
-                return collection.item
-            return collection
-        if isinstance(expression, ast.Variable):
-            if not expression.name[0] in "VZR":
-                for scope in reversed(self.loop_type_scopes):
-                    if expression.name in scope:
-                        return self._runtime_accessed_type(
-                            expression, scope[expression.name]
-                        )
-            assert self.type_checker is not None
-            return self._resolved_value_type(
-                self.type_checker.environment.variable_type(expression)
-            )
-        if isinstance(expression, ast.Unary):
-            if expression.operator == "!":
-                return ValueType((), "b")
-            operand = self._runtime_expression_type(expression.operand)
-            return ValueType((), "i") if operand.base == "u" else operand
-        if isinstance(expression, ast.Length):
-            return ValueType((), "u")
-        if isinstance(expression, ast.Binary):
-            if expression.operator in {
-                "=",
-                "!=",
-                "<",
-                ">",
-                "<=",
-                ">=",
-                "&",
-                "|",
-                "in",
-            }:
-                return ValueType((), "b")
-            left = self._runtime_expression_type(expression.left)
-            right = self._runtime_expression_type(expression.right)
-            bit_vector = self._binary_bit_vector_base(left, right)
-            if bit_vector is not None:
-                return ValueType((), bit_vector)
-            if expression.operator == "+" and left.base in {"c", "s"}:
-                return ValueType((), "s")
-            if expression.operator == "/" or "f" in {left.base, right.base}:
-                return ValueType((), "f")
-            if expression.operator in {"+", "*"} and left.base == right.base == "u":
-                return ValueType((), "u")
-            return ValueType((), "i")
-        raise ExecutionError(f"unsupported expression {type(expression).__name__}")
-
-    @staticmethod
-    def _runtime_accessed_type(
-        variable: ast.Variable, value_type: ValueType
-    ) -> ValueType:
-        """Return a lexical value's residual type after checked accesses."""
-        result = value_type
-        for access in variable.accesses:
-            if access.index is None:
-                continue
-            if result.dimensions:
-                result = result.element()
-            elif result.elements:
-                assert isinstance(access.index, ast.Number)
-                assert isinstance(access.index.value, int)
-                result = result.elements[access.index.value]
-            else:
-                result = result.element()
-        return result
+        """Resolve only the generic leaves of a statically checked expression."""
+        if self.type_checker is None:
+            raise ExecutionError("expression requires an active execution frame")
+        inferred = self.type_checker.environment.expression_types.get(id(expression))
+        if inferred is None:
+            raise ExecutionError("expression missing from checked plan")
+        return (
+            self._resolved_value_type(inferred) if inferred.has_generic() else inferred
+        )
 
     def _resolved_value_type(self, value_type: ValueType) -> ValueType:
         """Resolve a generic base using this invocation's runtime bindings."""
@@ -1013,12 +1007,10 @@ class Interpreter:
             ValueType.from_ref(restriction.value_type)
         )
         assert isinstance(value, (bool, int, float, str, list, tuple, set))
-        self.loop_scopes.append({"value": copy.deepcopy(value)})
-        self.loop_type_scopes.append({"value": value_type})
+        self.loop_scopes.append({"value": (value, value_type)})
         try:
             result = self._evaluate(restriction.predicate)
         finally:
-            self.loop_type_scopes.pop()
             self.loop_scopes.pop()
         if not isinstance(result, bool):
             raise ExecutionError(
@@ -1063,7 +1055,7 @@ class Interpreter:
             ExecutionError: If an operand or operator is invalid or division is
                 attempted by zero.
         """
-        width = bit_vector_width(base)
+        width = self._bit_width(base)
         left_number = self._bit_vector_operand(left, left_type, width)
         right_number = self._bit_vector_operand(right, right_type, width)
         if operator == "=":
@@ -1086,111 +1078,29 @@ class Interpreter:
             elif operator == "*":
                 result = left_number * right_number
             elif operator == "/":
-                result = self._truncating_division(left_number, right_number)
+                result = operators.truncating_division(left_number, right_number)
             else:
                 raise ExecutionError(f"unknown binary operator {operator!r}")
         except (ExecutionError, ZeroDivisionError) as error:
             raise ExecutionError(
                 f"cannot evaluate {left!r} {operator} {right!r} as {base}"
             ) from error
-        return self._wrap_bit_vector(result, width)
+        return operators.wrap_bit_vector(result, width)
 
     def _bit_vector_operand(
         self, value: Value, value_type: ValueType, width: int
     ) -> int:
         """Return a signed operand, decoding raw vectors when necessary."""
-        number = self._number(value)
+        number = operators.number(value)
         if not isinstance(number, int):
             raise ExecutionError(
                 f"bit-vector arithmetic requires integers, got {value!r}"
             )
         return (
-            self._signed_bit_vector(number, width)
+            operators.signed_bit_vector(number, width)
             if is_bit_vector_base(value_type.base)
             else number
         )
-
-    @staticmethod
-    def _signed_bit_vector(value: Value, width: int) -> int:
-        """Decode a validated raw pattern as a signed two's-complement integer."""
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise ExecutionError(f"expected a bit-vector pattern, got {value!r}")
-        sign = 1 << (width - 1)
-        return value - (1 << width) if value & sign else value
-
-    @staticmethod
-    def _wrap_bit_vector(value: int, width: int) -> int:
-        """Encode an integer modulo ``2**width`` as a raw bit pattern."""
-        return value & ((1 << width) - 1)
-
-    @staticmethod
-    def _truncating_division(left: int, right: int) -> int:
-        """Divide integers with truncation toward zero."""
-        if right == 0:
-            raise ZeroDivisionError("division by zero")
-        quotient = abs(left) // abs(right)
-        return -quotient if (left < 0) != (right < 0) else quotient
-
-    @staticmethod
-    def _number(value: Value) -> int | float:
-        """Require and return a non-Boolean numeric scalar.
-
-        Args:
-            value: Runtime value used as a numeric operand.
-
-        Returns:
-            ``value`` narrowed to ``int`` or ``float``.
-
-        Raises:
-            ExecutionError: If ``value`` is Boolean, an array, infinity, or NaN.
-        """
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ExecutionError(f"expected a number, got {value!r}")
-        if isinstance(value, float) and not math.isfinite(value):
-            raise ExecutionError(f"expected a finite number, got {value!r}")
-        return value
-
-    @staticmethod
-    def _finite_result(
-        value: int | float, left: Value, operator: str, right: Value
-    ) -> int | float:
-        """Require an arithmetic result to remain finite.
-
-        Args:
-            value: Result produced by host integer or binary64 arithmetic.
-            left: Original left operand, used in diagnostics.
-            operator: Source arithmetic operator.
-            right: Original right operand, used in diagnostics.
-
-        Returns:
-            The finite arithmetic result.
-
-        Raises:
-            ExecutionError: If floating-point overflow produced infinity or NaN.
-        """
-        if isinstance(value, float) and not math.isfinite(value):
-            raise ExecutionError(
-                f"floating-point operation {left!r} {operator} {right!r} "
-                f"produced non-finite result {value!r}"
-            )
-        return value
-
-    @staticmethod
-    def _require_boolean(value: Value | None, context: str) -> None:
-        """Require a statement result to be an actual Boolean value.
-
-        Args:
-            value: Runtime result used for Boolean control flow.
-            context: Human-readable operation used in diagnostics.
-
-        Raises:
-            ExecutionError: If ``value`` is not Boolean.
-        """
-        if not isinstance(value, bool):
-            description = "no value" if value is None else repr(value)
-            raise ExecutionError(
-                f"{context} must produce a Boolean value, got {description}"
-            )
 
     def _read(self, variable: ast.Variable, allow_result: bool = False) -> Value:
         """Read a complete register or indexed component.
@@ -1211,11 +1121,7 @@ class Interpreter:
         if not variable.name[0] in "VZR":
             for scope in reversed(self.loop_scopes):
                 if variable.name in scope:
-                    value = copy.deepcopy(scope[variable.name])
-                    for type_scope in reversed(self.loop_type_scopes):
-                        if variable.name in type_scope:
-                            current_type = type_scope[variable.name]
-                            break
+                    value, current_type = scope[variable.name]
                     lexical = True
                     break
         if not lexical:
@@ -1269,7 +1175,7 @@ class Interpreter:
                 )
                 assert isinstance(checked, int) and not isinstance(checked, bool)
                 value = checked
-                width = bit_vector_width(current_type.base)
+                width = self._bit_width(current_type.base)
                 if index >= width:
                     raise ExecutionError(
                         f"bit index {index} is outside {current_type.base}"
@@ -1294,9 +1200,26 @@ class Interpreter:
             )
             assert isinstance(checked, (bool, int, float, str, list, tuple, set))
             return checked
+        # Expression evaluation borrows frame-owned values. Assignment, call
+        # binding, iteration snapshots and public results own their copies.
+        if (
+            not allow_result
+            and variable.name[0] in "VZ"
+            and variable.name not in self._seed.values
+            and (
+                not current_type.has_generic()
+                or (
+                    self.type_checker is not None
+                    and self._stored_bindings.get(variable.name)
+                    == self.type_checker.bindings
+                )
+            )
+        ):
+            return value
+        original = value
         value = self._check_value(variable, value, f"value read from {variable.name}")
         self._validate_dimensions(variable, value, f"value read from {variable.name}")
-        if not selected_bit:
+        if not selected_bit and original is not value:
             self._store_normalized_read(variable.name, indices, value)
         return value
 
@@ -1321,26 +1244,48 @@ class Interpreter:
         self._validate_dimensions(variable, value, context)
         indices = self._indices(variable)
         if not indices:
-            self.memory[variable.name] = copy.deepcopy(value)
+            self.memory[variable.name] = value
             self.pending_results.pop(variable.name, None)
+            if self.type_checker and self._complete_type(variable).has_generic():
+                self._stored_bindings[variable.name] = self.type_checker.bindings.copy()
             return
 
         if variable.name.startswith("R") and variable.name not in self.memory.values:
             self._initialize_result(variable)
         complete_type = self._complete_type(variable)
+        # Storage is owned by this frame. For concrete unrestricted arrays
+        # only the selected leaf needs validation. Keep contract updates atomic.
+        direct = (
+            not complete_type.has_restrictions()
+            and (
+                not complete_type.has_generic()
+                or (
+                    self.type_checker is not None
+                    and self._stored_bindings.get(variable.name)
+                    == self.type_checker.bindings
+                )
+            )
+            and variable.name not in self._seed.values
+            and variable.name not in self.pending_results
+        )
         updated = self._replace_indexed(
             self.memory[variable.name],
             complete_type,
             indices,
-            copy.deepcopy(value),
+            value,
             variable.name,
+            direct,
         )
+        if direct:
+            self.memory[variable.name] = updated
+            return
         assert self.type_checker is not None
-        remaining = {
-            path
-            for path in self.pending_results.get(variable.name, set())
-            if path[: len(indices)] != tuple(indices)
-        }
+        remaining = self.pending_results.get(variable.name, set())
+        path = tuple(indices)
+        if path in remaining:
+            remaining.remove(path)
+        elif remaining and isinstance(value, (list, tuple)):
+            remaining = {item for item in remaining if item[: len(path)] != path}
         checked = (
             updated
             if remaining
@@ -1348,7 +1293,9 @@ class Interpreter:
         )
         assert isinstance(checked, (bool, int, float, str, list, tuple, set))
         self._validate_typed_shape(checked, complete_type, context)
-        self.memory[variable.name] = copy.deepcopy(checked)
+        self.memory[variable.name] = checked
+        if not remaining and complete_type.has_generic():
+            self._stored_bindings[variable.name] = self.type_checker.bindings.copy()
         if remaining:
             self.pending_results[variable.name] = remaining
         else:
@@ -1361,6 +1308,7 @@ class Interpreter:
         indices: list[int],
         value: Value,
         name: str,
+        direct: bool = False,
     ) -> Value:
         """Return a value with one array/tuple/bit-vector path replaced."""
         if not indices:
@@ -1369,18 +1317,18 @@ class Interpreter:
         if current_type.dimensions:
             if not isinstance(current, list) or index >= len(current):
                 raise ExecutionError(f"cannot write index {index!r} in {name}")
-            updated = copy.deepcopy(current)
+            updated = current if direct else current.copy()
             updated[index] = self._replace_indexed(
-                updated[index], current_type.element(), rest, value, name
+                updated[index], current_type.element(), rest, value, name, direct
             )
             return updated
         if current_type.collection == "list":
             if not isinstance(current, list) or index >= len(current):
                 raise ExecutionError(f"cannot write index {index!r} in {name}")
             assert current_type.item is not None
-            updated = copy.deepcopy(current)
+            updated = current if direct else current.copy()
             updated[index] = self._replace_indexed(
-                updated[index], current_type.item, rest, value, name
+                updated[index], current_type.item, rest, value, name, direct
             )
             return updated
         if current_type.elements:
@@ -1388,7 +1336,12 @@ class Interpreter:
                 raise ExecutionError(f"cannot write index {index!r} in {name}")
             updated_items = list(current)
             updated_items[index] = self._replace_indexed(
-                updated_items[index], current_type.elements[index], rest, value, name
+                updated_items[index],
+                current_type.elements[index],
+                rest,
+                value,
+                name,
+                direct,
             )
             return tuple(updated_items)
         if current_type.base == "s" and not rest:
@@ -1402,7 +1355,7 @@ class Interpreter:
             return current[:index] + value + current[index + 1 :]
         if is_bit_vector_base(current_type.base) and not rest:
             assert isinstance(value, bool)
-            width = bit_vector_width(current_type.base)
+            width = self._bit_width(current_type.base)
             if index >= width:
                 raise ExecutionError(
                     f"bit index {index} is outside {current_type.base}"
@@ -1429,7 +1382,9 @@ class Interpreter:
         """
         value = self._check_value(variable, value, f"input {variable.name}")
         self._validate_dimensions(variable, value, f"input {variable.name}")
-        self.memory[variable.name] = copy.deepcopy(value)
+        self.memory[variable.name] = value
+        if self.type_checker and self._complete_type(variable).has_generic():
+            self._stored_bindings[variable.name] = self.type_checker.bindings.copy()
 
     def _check_value(self, variable: ast.Variable, value: Value, context: str) -> Value:
         """Apply runtime type checking and representation normalization.
@@ -1450,7 +1405,7 @@ class Interpreter:
             checked = self.type_checker.check_variable(variable, value, context)
             assert isinstance(checked, (bool, int, float, str, list, tuple, set))
             return checked
-        return value
+        raise ExecutionError("value checking requires an active execution frame")
 
     def _store_normalized_read(
         self, name: str, indices: list[int], value: Value
@@ -1470,20 +1425,15 @@ class Interpreter:
         if not indices:
             self.memory[name] = copy.deepcopy(value)
             return
-        complete_type = (
-            self.type_checker.environment.registers[name] if self.type_checker else None
+        if self.type_checker is None:
+            raise ExecutionError("normalization requires an active execution frame")
+        self.memory[name] = self._replace_indexed(
+            self.memory[name],
+            self.type_checker.environment.registers[name],
+            indices,
+            value,
+            name,
         )
-        if complete_type is not None:
-            self.memory[name] = self._replace_indexed(
-                self.memory[name], complete_type, indices, copy.deepcopy(value), name
-            )
-            return
-        target = self.memory[name]
-        for index in indices[:-1]:
-            assert isinstance(target, list)
-            target = target[index]
-        assert isinstance(target, list)
-        target[indices[-1]] = copy.deepcopy(value)
 
     def _indices(self, variable: ast.Variable) -> list[int]:
         """Evaluate all index expressions attached to a variable.
@@ -1534,7 +1484,7 @@ class Interpreter:
         value_type = self._complete_type(variable)
         self._validate_typed_shape(value, value_type, "result initialization")
         self.memory[variable.name] = value
-        if value_type.has_restrictions():
+        if self.strict_results or value_type.has_restrictions():
             self.pending_results[variable.name] = self._construction_paths(
                 value, value_type
             )
@@ -1597,6 +1547,8 @@ class Interpreter:
                         f"dimension {name!r} has not been inferred"
                     )
                 size = self._require_dimension(name, self.memory.values[name])
+                if self.budget:
+                    self.budget.consume("array_elements", size)
                 if size == 0:
                     return []
                 return [build(current.element()) for _ in range(size)]
@@ -1798,14 +1750,65 @@ class Interpreter:
         return value
 
 
+@dataclass(frozen=True)
+class CompiledProgram:
+    """A resolved source and checked environments reusable across executions."""
+
+    source: ast.SourceFile
+    environments: dict[str, TypeEnvironment]
+    plans: dict[str, ast.Program] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Index all linked declarations once for repeated invocations."""
+        object.__setattr__(self, "plans", {p.name: p for p in self.source.plans})
+
+    def run(
+        self,
+        inputs: Iterable[Value] = (),
+        *,
+        plan: str | None = None,
+        memory: Memory | None = None,
+        output: Callable[[str], None] | None = None,
+        trace: Callable[[TraceEvent], None] | None = None,
+        limits: ExecutionLimits | None = None,
+        trace_memory: bool = True,
+        strict_results: bool = False,
+    ) -> tuple[Memory, list[Value]]:
+        """Run with fresh memory and return the same pair as execute()."""
+        return execute(
+            self,
+            inputs,
+            memory,
+            plan,
+            output=output,
+            trace=trace,
+            limits=limits,
+            trace_memory=trace_memory,
+            strict_results=strict_results,
+        )
+
+
+def compile_source(source: str | ast.SourceFile) -> CompiledProgram:
+    """Compile source text or an already linked source file for repeated runs."""
+    try:
+        parsed = parse_source(source) if isinstance(source, str) else source
+        resolved, _ = resolve_source_types(parsed)
+        return CompiledProgram(resolved, analyze_source(resolved, resolved=True))
+    except RecursionError as error:
+        raise SemanticError("source nesting too deep") from error
+
+
 def execute(
-    program: ast.Program | ast.SourceFile,
+    program: ast.Program | ast.SourceFile | CompiledProgram,
     inputs: Iterable[Value] = (),
     memory: Memory | None = None,
     plan: str | None = None,
     *,
     output: Callable[[str], None] | None = None,
     trace: Callable[[TraceEvent], None] | None = None,
+    limits: ExecutionLimits | None = None,
+    trace_memory: bool = True,
+    strict_results: bool = False,
 ) -> tuple[Memory, list[Value]]:
     """Execute a program and return final memory plus declared outputs.
 
@@ -1820,6 +1823,9 @@ def execute(
             standard output. Final result values are returned, not sent here.
         trace: Optional callback receiving call and statement memory snapshots.
             Observer exceptions propagate; no snapshots are made when omitted.
+        trace_memory: Include register snapshots with statement locations.
+        limits: Optional shared execution budgets for all entries and calls.
+        strict_results: Require explicit result construction even without contracts.
 
     Returns:
         A pair containing execution-local final memory and output values in
@@ -1830,11 +1836,17 @@ def execute(
         SemanticError: If the program is semantically or statically invalid.
         ExecutionError: If an input or operation is invalid at runtime.
     """
-    source_file = program if isinstance(program, ast.SourceFile) else None
+    source_file = None
+    plans = None
     environments = None
-    if source_file is not None:
-        source_file, _ = resolve_source_types(source_file)
-        environments = analyze_source(source_file)
+    budget = Budget(limits) if limits else None
+    if isinstance(program, (ast.SourceFile, CompiledProgram)):
+        compiled = (
+            program if isinstance(program, CompiledProgram) else compile_source(program)
+        )
+        source_file = compiled.source
+        plans = compiled.plans
+        environments = compiled.environments
         entry_names = source_file.entry_plans
         if entry_names is None:
             entry_names = tuple(
@@ -1844,13 +1856,18 @@ def execute(
         mains = [item for item in entries if item.kind == "MAIN"]
         if plan is None and mains:
             all_outputs: list[Value] = []
+            inputs = tuple(inputs)
             for selected_main in mains:
                 interpreter = Interpreter(
                     memory,
                     source_file,
                     output=output,
                     trace=trace,
+                    plans=plans,
                     environments=environments,
+                    budget=budget,
+                    trace_memory=trace_memory,
+                    strict_results=strict_results,
                 )
                 all_outputs.extend(interpreter.run(selected_main, inputs))
             return interpreter.memory, all_outputs
@@ -1870,10 +1887,19 @@ def execute(
                     f"entry plan {plan!r} was not found; available root plans: {names}"
                 ) from error
     else:
-        assert isinstance(program, ast.Program)
-        selected = resolve_program_types(program)
+        if not isinstance(program, ast.Program):
+            raise ExecutionError("expected a program or source file")
+        selected = program
     interpreter = Interpreter(
-        memory, source_file, output=output, trace=trace, environments=environments
+        memory,
+        source_file,
+        output=output,
+        trace=trace,
+        plans=plans,
+        environments=environments,
+        budget=budget,
+        trace_memory=trace_memory,
+        strict_results=strict_results,
     )
     outputs = interpreter.run(selected, inputs)
     return interpreter.memory, outputs

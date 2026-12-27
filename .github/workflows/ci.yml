@@ -12,8 +12,8 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
         with:
           python-version: "3.10"
       - name: Install Poetry
@@ -27,6 +27,32 @@ jobs:
       - name: Check documentation links
         run: poetry run python scripts/check_documentation_links.py
 
+  portability:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
+        with:
+          python-version: "3.14"
+      - run: python -m pip install . pytest pytest-cov
+      - run: python -m pytest --no-cov tests/test_cli.py tests/test_audit.py
+
+  benchmarks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
+        with:
+          python-version: "3.14"
+      - run: python -m pip install . pytest pytest-cov
+      - run: python -O -m pytest --no-cov tests/test_audit.py
+      - run: python scripts/benchmark_runtime.py
+
   tests:
     runs-on: ubuntu-latest
     strategy:
@@ -34,8 +60,8 @@ jobs:
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install Poetry
@@ -50,7 +76,7 @@ jobs:
         run: poetry run python scripts/run_examples.py
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-reports-python-${{ matrix.python-version }}
           path: |
@@ -62,8 +88,8 @@ jobs:
   build-package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
         with:
           python-version: "3.10"
       - name: Install Poetry
@@ -77,18 +103,21 @@ jobs:
           poetry build
           python -m twine check --strict dist/*
       - name: Upload release distributions
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: plankalkul-distributions
           path: dist/*
           if-no-files-found: error
           retention-days: 30
 
+      - name: Validate protected release tag
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected
+        run: test "$GITHUB_REF_NAME" = "v$(poetry version --short)"
       - name: Save protected release distributions
-        if: github.event_name == 'push' && github.ref == 'refs/tags/v1.0.0' && github.ref_protected
-        uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: plankalkul-v1.0.0-release
+          name: plankalkul-${{ github.ref_name }}-release
           path: dist/*
           if-no-files-found: error
           retention-days: 30
@@ -102,12 +131,12 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
         distribution: ["whl", "tar.gz"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
         with:
           python-version: ${{ matrix.python-version }}
       - name: Download release distributions
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: plankalkul-distributions
           path: dist
@@ -165,8 +194,8 @@ jobs:
   documentation:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
         with:
           python-version: "3.10"
       - name: Install LaTeX tools
@@ -181,7 +210,7 @@ jobs:
       - name: Build documentation PDF
         run: make build-docs
       - name: Upload documentation PDF
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: plankalkul-manual
           path: documentation/Plankalkul-manual.pdf

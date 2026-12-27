@@ -1,8 +1,25 @@
 """Errors raised while parsing and executing programs."""
 
+from .ast import SourceSpan
+
 
 class PlankalkulError(Exception):
     """Base class for language errors."""
+
+    span: SourceSpan | None = None
+
+    def locate(self, span: SourceSpan | None) -> None:
+        """Keep the innermost known location while propagating an error."""
+        if self.span is None and span is not None:
+            self.span = span
+
+    def diagnostic(self) -> str:
+        """Render a source location without changing the exception message."""
+        if self.span is None:
+            return str(self)
+        span = self.span
+        prefix = f"{span.filename}: " if span.filename else ""
+        return f"{prefix}{self} at line {span.line}, column {span.column}"
 
 
 class ParseError(PlankalkulError):

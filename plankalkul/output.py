@@ -19,8 +19,9 @@ def format_value(value: object, *, quote_text: bool = False) -> str:
     if isinstance(value, str):
         if not quote_text:
             return value
-        escaped = repr(value)[1:-1]
-        if repr(value).startswith('"'):
+        quoted = repr(value)
+        escaped = quoted[1:-1]
+        if quoted.startswith('"'):
             escaped = escaped.replace("'", "\\'")
         return "'" + escaped + "'"
     if isinstance(value, list):

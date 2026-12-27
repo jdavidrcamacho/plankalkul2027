@@ -94,7 +94,11 @@ def reference_outputs() -> dict[Path, str]:
     if len(by_plan) != len(examples):
         raise ValueError("duplicate library example")
     plans = {
-        module: parse_source((STDLIB / f"{module}.plkk").read_text()).plans
+        module: [
+            plan
+            for plan in parse_source((STDLIB / f"{module}.plkk").read_text()).plans
+            if plan.kind != "PLAN"
+        ]
         for module in MODULES
     }
     expected = {

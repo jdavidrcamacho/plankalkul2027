@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import fields, is_dataclass
-
 from . import ast
 from .errors import SemanticError
 from .keywords import RESERVED_WORDS
 from .named_types import resolve_program_types, resolve_source_types
+from .type_model import scalar_assignable
 from .typecheck import (
     DimensionSolver,
     GenericSolver,
@@ -128,6 +127,14 @@ class Validator:
             raise SemanticError(f"program {description} registers must be unique")
 
     def _statement(self, statement: ast.Statement) -> None:
+        """Report errors at the innermost statement."""
+        try:
+            self._statement_body(statement)
+        except SemanticError as error:
+            error.locate(statement.span)
+            raise
+
+    def _statement_body(self, statement: ast.Statement) -> None:
         """Validate register-role rules recursively within a statement.
 
         Args:
@@ -344,7 +351,7 @@ class Validator:
                 self._expression(access.index)
 
 
-def analyze(program: ast.Program) -> TypeEnvironment:
+def analyze(program: ast.Program, *, resolved: bool = False) -> TypeEnvironment:
     """Validate roles and types and return the checked type environment.
 
     Args:
@@ -356,15 +363,18 @@ def analyze(program: ast.Program) -> TypeEnvironment:
     Raises:
         SemanticError: If register roles, declarations, or types are invalid.
     """
-    program = resolve_program_types(program)
-    if _calls(program.body) or _constant_references(program.body):
+    if not resolved:
+        program = resolve_program_types(program)
+    if any(_dependencies(program.body)):
         raise SemanticError("plan calls require source-file context")
     Validator(program).validate()
     DefiniteAssignmentAnalyzer(program).analyze()
     return check_types(program)
 
 
-def analyze_source(source_file: ast.SourceFile) -> dict[str, TypeEnvironment]:
+def analyze_source(
+    source_file: ast.SourceFile, *, resolved: bool = False
+) -> dict[str, TypeEnvironment]:
     """Validate all plans, calls, signatures, and the acyclic call graph.
 
     Args:
@@ -378,7 +388,8 @@ def analyze_source(source_file: ast.SourceFile) -> dict[str, TypeEnvironment]:
     """
     if source_file.imports:
         raise SemanticError("unresolved imports require load() or load_module()")
-    source_file, _ = resolve_source_types(source_file)
+    if not resolved:
+        source_file, _ = resolve_source_types(source_file)
     plans = {plan.name: plan for plan in source_file.plans}
     checkers: dict[str, TypeChecker] = {}
     environments: dict[str, TypeEnvironment] = {}
@@ -392,7 +403,8 @@ def analyze_source(source_file: ast.SourceFile) -> dict[str, TypeEnvironment]:
     calls: dict[str, list[ast.Call]] = {name: [] for name in plans}
     graph: dict[str, set[str]] = {name: set() for name in plans}
     for plan in source_file.plans:
-        for call in _calls(plan.body):
+        plan_calls, references = _dependencies(plan.body)
+        for call in plan_calls:
             callee = plans.get(call.plan)
             if callee is None:
                 raise SemanticError(
@@ -406,23 +418,14 @@ def analyze_source(source_file: ast.SourceFile) -> dict[str, TypeEnvironment]:
                 raise SemanticError(f"PLAN {callee.name!r} is private to its module")
             calls[plan.name].append(call)
             graph[plan.name].add(call.plan)
-        for reference in _constant_references(plan.body):
+        for reference in references:
             callee = plans.get(reference.name)
             if callee is None or callee.kind != "CONS":
                 raise SemanticError(
                     f"bare reference {reference.name!r} must name a CONS"
                 )
             graph[plan.name].add(reference.name)
-    _reject_recursive_calls(graph)
-
-    checked: set[str] = set()
-
-    def check_plan(name: str) -> None:
-        """Check callees before propagating their signatures into a caller."""
-        if name in checked:
-            return
-        for callee_name in graph[name]:
-            check_plan(callee_name)
+    for name in _dependency_order(graph):
         for call in calls[name]:
             _check_call(
                 call,
@@ -431,10 +434,6 @@ def analyze_source(source_file: ast.SourceFile) -> dict[str, TypeEnvironment]:
                 checkers[call.plan].environment(),
             )
         environments[name] = checkers[name].environment()
-        checked.add(name)
-
-    for plan in source_file.plans:
-        check_plan(plan.name)
     return environments
 
 
@@ -454,6 +453,16 @@ class DefiniteAssignmentAnalyzer:
         self._statement(self.program.body, set())
 
     def _statement(
+        self, statement: ast.Statement, assigned: set[str]
+    ) -> set[str] | None:
+        """Report errors at the innermost statement."""
+        try:
+            return self._statement_body(statement, assigned)
+        except SemanticError as error:
+            error.locate(statement.span)
+            raise
+
+    def _statement_body(
         self, statement: ast.Statement, assigned: set[str]
     ) -> set[str] | None:
         """Analyze one statement and return its normally reachable exit state.
@@ -594,34 +603,16 @@ class DefiniteAssignmentAnalyzer:
             self._expression(expression.right, assigned)
 
 
-def _constant_references(node: object) -> list[ast.ConstantReference]:
-    """Collect CONS dependencies, including references nested in expressions."""
-    if isinstance(node, ast.ConstantReference):
-        return [node]
-    if isinstance(node, tuple):
-        return [reference for item in node for reference in _constant_references(item)]
-    if is_dataclass(node) and not isinstance(node, type):
-        return [
-            reference
-            for field in fields(node)
-            for reference in _constant_references(getattr(node, field.name))
-        ]
-    return []
-
-
-def _calls(statement: ast.Statement) -> list[ast.Call]:
-    """Collect calls recursively from one statement subtree."""
-    if isinstance(statement, ast.Call):
-        return [statement]
-    if isinstance(statement, ast.Block):
-        return [call for child in statement.statements for call in _calls(child)]
-    if isinstance(statement, ast.If):
-        return _calls(statement.body)
-    if isinstance(statement, ast.While):
-        return _calls(statement.body)
-    if isinstance(statement, ast.For):
-        return _calls(statement.body)
-    return []
+def _dependencies(node: object) -> tuple[list[ast.Call], list[ast.ConstantReference]]:
+    """Collect calls and constants in a single traversal of a plan body."""
+    calls: list[ast.Call] = []
+    references: list[ast.ConstantReference] = []
+    for item, _ in ast.walk(node):
+        if isinstance(item, ast.Call):
+            calls.append(item)
+        elif isinstance(item, ast.ConstantReference):
+            references.append(item)
+    return calls, references
 
 
 def _check_call(
@@ -858,13 +849,7 @@ def _check_resolved_call_edge(
         return
     if target_base.startswith("X") or source_base.startswith("X"):
         return
-    if (
-        target_base == source_base
-        or (target_base == "f" and source_base in {"i", "u"})
-        or (target_base == "i" and source_base == "u")
-        or (target_base == "u" and source_base == "i")
-        or (is_bit_vector_base(target_base) and source_base in {"i", "u"})
-    ):
+    if scalar_assignable(target_base, source_base):
         return
     raise SemanticError(f"{context} cannot store {source_base} in {target_base}")
 
@@ -907,26 +892,27 @@ def _propagate_caller_dimensions(
             checker.dimensions.union(first, other)
 
 
-def _reject_recursive_calls(graph: dict[str, set[str]]) -> None:
-    """Reject direct and indirect recursion in a plan-call graph."""
-    active: list[str] = []
+def _dependency_order(graph: dict[str, set[str]]) -> list[str]:
+    """Visit callees first without consuming Python frames on long call chains."""
+    order: list[str] = []
+    active: dict[str, int] = {}
     finished: set[str] = set()
-
-    def visit(name: str) -> None:
-        if name in active:
-            cycle = active[active.index(name) :] + [name]
-            path = " -> ".join(cycle)
-            raise SemanticError(f"recursive plan calls are not supported: {path}")
-        if name in finished:
-            return
-        active.append(name)
-        for callee in graph[name]:
-            visit(callee)
-        active.pop()
-        finished.add(name)
-
-    for name in graph:
-        visit(name)
+    for root in graph:
+        stack = [(root, False)]
+        while stack:
+            name, leaving = stack.pop()
+            if leaving:
+                del active[name]
+                finished.add(name)
+                order.append(name)
+            elif name in active:
+                path = " -> ".join(list(active)[active[name] :] + [name])
+                raise SemanticError(f"recursive plan calls are not supported: {path}")
+            elif name not in finished:
+                active[name] = len(active)
+                stack.append((name, True))
+                stack.extend((child, False) for child in graph[name])
+    return order
 
 
 def validate(program: ast.Program | ast.SourceFile) -> None:

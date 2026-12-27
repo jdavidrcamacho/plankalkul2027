@@ -56,6 +56,8 @@ def resolve_source_types(
         definition = declarations.get(name)
         if definition is None:
             raise SemanticError(f"unknown type {name!r}")
+        if len(active) >= 128:
+            raise SemanticError("type alias nesting too deep")
         active.append(name)
         try:
             target = resolve_ref(definition.target)
@@ -84,7 +86,8 @@ def resolve_source_types(
                 elements=tuple(resolve_ref(item) for item in reference.elements),
             )
         if reference.collection:
-            assert reference.item is not None
+            if reference.item is None:
+                raise SemanticError("collection requires an item type")
             return replace(reference, item=resolve_ref(reference.item))
         if (
             reference.name in BUILTIN_TYPES
@@ -194,7 +197,8 @@ def resolve_source_types(
             )
         if isinstance(statement, ast.While):
             body = rewrite_statement(statement.body)
-            assert isinstance(body, ast.Block)
+            if not isinstance(body, ast.Block):
+                raise SemanticError("W requires a guarded block")
             return replace(statement, body=body)
         if isinstance(statement, ast.For):
             return replace(

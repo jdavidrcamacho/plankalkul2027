@@ -34,20 +34,7 @@ FUNC Exp(V0[:ExpArgument]) => R0[:f]{
     // Smaller inputs round to zero; avoid unbounded range-reduction loops.
     V0[:ExpArgument] >= -746.0 -> {
         ln2 => Z1[:f]
-        V0[:ExpArgument] => Z2[:f]
-        0 => Z3[:i]
-        W {
-            Z2[:f] > Z1[:f] / 2.0 -> {
-                Z2[:f] - Z1[:f] => Z2[:f]
-                Z3[:i] + 1 => Z3[:i]
-            }
-        }
-        W {
-            Z2[:f] < -Z1[:f] / 2.0 -> {
-                Z2[:f] + Z1[:f] => Z2[:f]
-                Z3[:i] - 1 => Z3[:i]
-            }
-        }
+        ROUND_EVEN(V0[:ExpArgument] / Z1[:f]) => Z3[:i]
         // Numerical split of ln(2): low part leaves a high part with 21
         // trailing zero mantissa bits, making k*high exact for this range.
         // This correction is algorithm-specific, not another public constant.
@@ -60,24 +47,7 @@ FUNC Exp(V0[:ExpArgument]) => R0[:f]{
             Z6[:f] * Z2[:f] / n => Z6[:f]
             Z0[:f] + Z6[:f] => Z0[:f]
         }
-        Z3[:i] >= 0 -> {
-            W0(Z3[:i]) { Z0[:f] * 2.0 => Z0[:f] }
-        }
-        Z3[:i] < 0 -> {
-            // Construct the scale separately to avoid repeated subnormal rounding.
-            // Stop at 2**-1022, then apply any remaining factors before the final
-            // multiplication that may produce a subnormal result.
-            1.0 => Z7[:f]
-            0 => Z8[:i]
-            W {
-                (Z8[:i] < -Z3[:i] & Z8[:i] < 1022) -> {
-                    Z7[:f] / 2.0 => Z7[:f]
-                    Z8[:i] + 1 => Z8[:i]
-                }
-            }
-            W0(-Z3[:i] - Z8[:i]) { Z0[:f] / 2.0 => Z0[:f] }
-            Z0[:f] * Z7[:f] => Z0[:f]
-        }
+        SCALE_FLOAT(Z0[:f], Z3[:i]) => Z0[:f]
     }
     Z0[:f] => R0[:f]
 }
@@ -306,26 +276,7 @@ FUNC Round(V0[:f]) => R0[:i]{
 
 // Integer remainder with the divisor's sign (floor-division convention).
 FUNC Mod(V0[:i], V1[:NonzeroInteger]) => R0[:i]{
-    V0[:i] => Z0[:i]
-    V1[:NonzeroInteger] => Z1[:i]
-    Z0[:i] < 0 -> { -Z0[:i] => Z0[:i] }
-    Z1[:i] < 0 -> { -Z1[:i] => Z1[:i] }
-    // Subtract descending doubled divisors without any conversion to f.
-    LIST<i>(Z1[:i]) => Z2[:LIST<i>]
-    W {
-        Z1[:i] + Z1[:i] <= Z0[:i] -> {
-            Z1[:i] + Z1[:i] => Z1[:i]
-            CONCAT(Z2[:LIST<i>], LIST<i>(Z1[:i])) => Z2[:LIST<i>]
-        }
-    }
-    W2(Z2[:LIST<i>]) => divisor {
-        Z0[:i] >= divisor -> { Z0[:i] - divisor => Z0[:i] }
-    }
-    V0[:i] < 0 -> { -Z0[:i] => Z0[:i] }
-    (Z0[:i] != 0 & ((V0[:i] < 0) != (V1[:NonzeroInteger] < 0))) -> {
-        Z0[:i] + V1[:NonzeroInteger] => Z0[:i]
-    }
-    Z0[:i] => R0[:i]
+    MOD(V0[:i], V1[:NonzeroInteger]) => R0[:i]
 }
 
 // Nonnegative greatest common divisor; Gcd(0, 0) is 0.
@@ -352,23 +303,7 @@ FUNC Lcm(V0[:i], V1[:i]) => R0[:i]{
         Gcd(V0[:i], V1[:i]) => Z0[:i]
         V0[:i] => Z1[:i]
         Z1[:i] < 0 -> { -Z1[:i] => Z1[:i] }
-        0 => Z2[:i]
-        // Divide |V0| by the gcd exactly using doubled divisor/quotient pairs.
-        // Ordinary / returns f and would lose large-integer precision.
-        W {
-            Z1[:i] >= Z0[:i] -> {
-                Z0[:i] => Z3[:i]
-                1 => Z4[:i]
-                W {
-                    Z3[:i] + Z3[:i] <= Z1[:i] -> {
-                        Z3[:i] + Z3[:i] => Z3[:i]
-                        Z4[:i] + Z4[:i] => Z4[:i]
-                    }
-                }
-                Z1[:i] - Z3[:i] => Z1[:i]
-                Z2[:i] + Z4[:i] => Z2[:i]
-            }
-        }
+        DIV(Z1[:i], Z0[:i]) => Z2[:i]
         Z2[:i] * V1[:i] => Z5[:i]
         Z5[:i] < 0 -> { -Z5[:i] => Z5[:i] }
         Z5[:i] => R0[:i]

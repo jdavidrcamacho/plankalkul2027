@@ -1,7 +1,10 @@
 """Case-sensitive uppercase keywords reserved by the source language."""
 
+from .intrinsics import ARITIES
+
 RESERVED_WORDS = frozenset(
     {
+        *(name.upper() for name in ARITIES),
         "CONS",
         "FUNC",
         "PLAN",
@@ -28,6 +31,8 @@ RESERVED_WORDS = frozenset(
         "MAXIMUM",
         "INSERT",
         "CONCAT",
+        "DIV",
+        "MOD",
         "DISPLAY",
         "N",
         "W",

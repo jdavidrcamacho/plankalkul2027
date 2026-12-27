@@ -185,6 +185,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             inspect_memory=memory if arguments.memory else None,
         )
     except (OSError, SyntaxError, ValueError, PlankalkulError) as error:
-        argument_parser.error(str(error))
+        argument_parser.error(
+            error.diagnostic() if isinstance(error, PlankalkulError) else str(error)
+        )
 
     return 0

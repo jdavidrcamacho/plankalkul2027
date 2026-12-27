@@ -46,7 +46,7 @@ jobs:
           echo "check-artifacts=true" >> "$GITHUB_OUTPUT"
       - name: Resolve release tag
         if: steps.date.outputs.check-artifacts == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: refs/tags/v1.0.0
           persist-credentials: false
@@ -85,7 +85,7 @@ jobs:
       id-token: write
     steps:
       - name: Download validated distributions
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: plankalkul-v1.0.0-release
           path: dist
@@ -96,13 +96,13 @@ jobs:
           test -f dist/plankalkul2027-1.0.0-py3-none-any.whl
           test -f dist/plankalkul2027-1.0.0.tar.gz
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
 
   verify-pypi:
     needs: publish-pypi
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-python@v4
+      - uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
         with:
           python-version: "3.14"
       - name: Install from PyPI and run the CLI
@@ -110,7 +110,13 @@ jobs:
           smoke_dir=$(mktemp -d)
           cd "$smoke_dir"
           python -m venv venv
-          venv/bin/python -m pip --isolated install --index-url https://pypi.org/simple plankalkul2027==1.0.0
+          for attempt in 1 2 3 4 5 6; do
+            if venv/bin/python -m pip --isolated install --index-url https://pypi.org/simple plankalkul2027==1.0.0; then
+              break
+            fi
+            if [ "$attempt" -eq 6 ]; then exit 1; fi
+            sleep 30
+          done
           venv/bin/python -m pip check
           test "$(venv/bin/plankalkul --version)" = "plankalkul 1.0.0"
           cat > hello.plkk <<'PLKK'
@@ -128,7 +134,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: refs/tags/v1.0.0
           persist-credentials: false

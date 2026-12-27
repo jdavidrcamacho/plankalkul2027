@@ -1,7 +1,6 @@
 # Plankalkül 2027
 
 [![GitHub Actions](https://github.com/jdavidrcamacho/plankalkul2027/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jdavidrcamacho/plankalkul2027/actions/workflows/ci.yml)
-[![version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjdavidrcamacho%2Fplankalkul2027%2Fmain%2Fpyproject.toml&query=%24.project.version&label=version&color=blue)](pyproject.toml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 [![license: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 

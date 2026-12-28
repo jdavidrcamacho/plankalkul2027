@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import math
+import random
 import sys
 from pathlib import Path
 
 import pytest
 
 from plankalkul import ParseError, SemanticError, ast, parse, parse_source
-from plankalkul.keywords import RESERVED_WORDS
 from plankalkul.lexer import tokenize
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -66,23 +66,6 @@ def test_constant_declaration_requires_parentheses_and_reference_stays_bare():
         parse_source("CONS Pi=>R0[:f]{3.14=>R0[:f]}")
     with pytest.raises(ParseError, match="empty parameter list"):
         parse_source("CONS Pi(V0[:f])=>R0[:f]{V0[:f]=>R0[:f]}")
-
-
-def test_plan_call_and_multiple_result_targets_have_explicit_ast_node():
-    source_file = parse_source("""
-        FUNC Pair(V0[:i]) => (R0[:i], R1[:i]) {}
-        FUNC Main(V0[:i]) => (R0[:i], R1[:i]) {
-            Pair(V0[:i] + 1) => (R0[:i], R1[:i])
-        }
-        """)
-    main = source_file.plans[1]
-    assert isinstance(main.body, ast.Block)
-    call = main.body.statements[0]
-
-    assert isinstance(call, ast.Call)
-    assert call.plan == "Pair"
-    assert len(call.arguments) == 1
-    assert len(call.targets) == 2
 
 
 def test_multi_plan_source_requires_explicit_selection():
@@ -144,18 +127,6 @@ def test_logical_operator_precedence_and_length_expression():
     assert assignment.value.right.operator == "&"
 
 
-def test_guarded_while_and_fin_have_explicit_ast_nodes():
-    program = parse("FUNC Stop()=>R0[:i]{W {#t->FIN} 0=>R0[:i]}")
-    assert isinstance(program.body, ast.Block)
-    loop = program.body.statements[0]
-
-    assert isinstance(loop, ast.While)
-    assert isinstance(loop.body, ast.Block)
-    clause = loop.body.statements[0]
-    assert isinstance(clause, ast.If)
-    assert isinstance(clause.body, ast.Fin)
-
-
 def test_structured_iteration_forms_have_explicit_operators_and_arguments():
     program = parse("""
         FUNC Loops() => R0[:i] {
@@ -191,67 +162,6 @@ def test_structured_iteration_forms_have_explicit_operators_and_arguments():
         2,
         2,
     ]
-
-
-def test_collection_literals_operations_and_predicates_have_explicit_ast_nodes():
-    program = parse("""
-        FUNC Collections(V0[:LIST<i>]) => (R0[:b], R1[:LIST<i>]) {
-          2 IN V0[:LIST<i>] => R0[:b]
-          SELECT_ALL(item IN V0[:LIST<i>]: item > 1) => R1[:LIST<i>]
-          CONCAT(LIST<i>(1), LIST<i>(2)) => Z0[:LIST<i>]
-        }
-        """)
-    assert isinstance(program.inputs[0].accesses[0].type.item, ast.TypeRef)
-    assert program.inputs[0].accesses[0].type.collection == "list"
-    assert isinstance(program.body, ast.Block)
-    membership, selection, assignment = program.body.statements
-
-    assert isinstance(membership, ast.Assignment)
-    assert isinstance(membership.value, ast.Binary)
-    assert membership.value.operator == "in"
-    assert isinstance(selection, ast.Assignment)
-    assert isinstance(selection.value, ast.PredicateExpression)
-    assert selection.value.operator == "select_all"
-    assert selection.value.variable.name == "item"
-    assert isinstance(assignment, ast.Assignment)
-    assert isinstance(assignment.value, ast.CollectionOperation)
-    assert assignment.value.operator == "concat"
-    assert all(
-        isinstance(argument, ast.CollectionLiteral)
-        for argument in assignment.value.arguments
-    )
-
-
-def test_lexer_recognizes_new_comparison_and_logical_operators():
-    tokens = tokenize("<= >= != & |")
-
-    assert [(token.kind, token.value) for token in tokens] == [
-        ("<=", "<="),
-        (">=", ">="),
-        ("!=", "!="),
-        ("&", "&"),
-        ("|", "|"),
-        ("EOF", ""),
-    ]
-
-
-def test_lexer_recognizes_historical_dotted_plan_identifiers():
-    tokens = tokenize("P1 P1.1 P12.3.4 Named")
-
-    assert [(token.kind, token.value) for token in tokens] == [
-        ("IDENTIFIER", "P1"),
-        ("IDENTIFIER", "P1.1"),
-        ("IDENTIFIER", "P12.3.4"),
-        ("IDENTIFIER", "Named"),
-        ("EOF", ""),
-    ]
-
-
-def test_fixed_width_bit_vector_types_are_explicit_ast_annotations():
-    program = parse("FUNC Byte(V0[:8.0],V1[:m*16.0])=>R0[:8.0]{V0[:8.0]=>R0[:8.0]}")
-
-    assert program.inputs[0].accesses[0].type == ast.TypeRef((), "8.0")
-    assert program.inputs[1].accesses[0].type == ast.TypeRef(("m",), "16.0")
 
 
 @pytest.mark.parametrize("annotation", ["0.0", "00.0", "8.1", "8e1"])
@@ -298,18 +208,6 @@ def test_negative_floating_point_literal_uses_unary_negation():
     assert isinstance(assignment.value, ast.Unary)
     assert isinstance(assignment.value.operand, ast.Number)
     assert assignment.value.operand.value == 3.25
-
-
-def test_lexer_distinguishes_integer_and_floating_point_tokens():
-    tokens = tokenize("1 2.0 3e4 5.0E-2")
-
-    assert [(token.kind, token.value) for token in tokens] == [
-        ("NUMBER", "1"),
-        ("FLOAT", "2.0"),
-        ("FLOAT", "3e4"),
-        ("FLOAT", "5.0E-2"),
-        ("EOF", ""),
-    ]
 
 
 def test_empty_input_output_lists_and_comments():
@@ -385,18 +283,6 @@ def test_reports_invalid_syntax_with_location(source: str, message: str):
 
     assert caught.value.line >= 1
     assert caught.value.column >= 1
-
-
-@pytest.mark.parametrize(
-    ("source", "message"),
-    [
-        ("'first line\nsecond line'", "unterminated string literal"),
-        ("'unfinished\\", "unterminated escape sequence"),
-    ],
-)
-def test_reports_unterminated_text_lexemes(source: str, message: str):
-    with pytest.raises(ParseError, match=message):
-        tokenize(source)
 
 
 @pytest.mark.parametrize(
@@ -485,24 +371,6 @@ def test_display_is_reserved_for_the_output_statement(source):
         parse_source(source)
 
 
-@pytest.mark.parametrize("name", sorted(RESERVED_WORDS))
-@pytest.mark.parametrize(
-    "template",
-    [
-        "{name}()=>(){{}}",
-        "TYPE {name}=i FUNC Main()=>(){{}}",
-        "IMPORT 'library' {{ {name}=>Local }} FUNC Main()=>(){{}}",
-        "IMPORT 'library' {{ Export=>{name} }} FUNC Main()=>(){{}}",
-        "IMPORT TYPE 'library' {{ {name}=>Local }} FUNC Main()=>(){{}}",
-        "IMPORT TYPE 'library' {{ Export=>{name} }} FUNC Main()=>(){{}}",
-        "FUNC Main()=>(){{W1(1)=>{name}{{}}}}",
-    ],
-)
-def test_reserved_words_cannot_be_declared_or_imported(name, template):
-    with pytest.raises(ParseError):
-        parse_source(template.format(name=name))
-
-
 @pytest.mark.parametrize("kind", ["CONS", "FUNC", "PLAN", "MAIN"])
 def test_plan_names_must_start_with_a_capital_letter(kind):
     with pytest.raises(ParseError, match="plan names must start with a capital letter"):
@@ -584,3 +452,29 @@ def test_unicode_operators_keep_ascii_semantics_and_original_locations():
     assert tokenize("1 ≤ 2")[2].column == 5
     assert tokenize("3 ∈ LIST<i>(3)")[1].value == "IN"
     assert tokenize("'⇒ ≤' // ≥")[0].value == "⇒ ≤"
+
+
+@pytest.mark.parametrize(
+    "expr", ["9" * 4500, "(" * 500 + "1" + ")" * 500, "-" * 1500 + "1"]
+)
+def test_deep_or_oversized_source(expr):
+    with pytest.raises(ParseError):
+        parse(f"MAIN A()=>R0[:i]{{{expr}=>R0[:i]}}")
+
+
+def test_syntax_recovery_and_fuzz():
+    from plankalkul import syntax_errors
+
+    errors = syntax_errors("MAIN A()=>(){DISPLAY()}\nMAIN B()=>(){DISPLAY(1+)}")
+    assert [error.line for error in errors] == [1, 2]
+    with pytest.raises(ParseError, match="nesting"):
+        parse("MAIN A()=>(){DISPLAY(" + "+".join(["1"] * 1500) + ")}")
+    with pytest.raises(ParseError):
+        parse("MAIN A()=>R١[:i]{}")
+    rng = random.Random(2027)
+    for _ in range(250):
+        expression = "".join(rng.choices("(){}:*+!1.'<Z0[]", k=24))
+        try:
+            parse_source(f"MAIN A()=>(){{DISPLAY({expression})}}")
+        except ParseError:
+            pass

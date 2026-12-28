@@ -242,7 +242,8 @@ FUNC QuickSort(V0[:LIST<X>]) => R0[:LIST<X>] {
 
 // Offset signed values by the minimum and reject ranges over one million.
 FUNC CountingSort(V0[:LIST<i>]) => R0[:LIST<i>] {
-    LIST<i>() => Z0[:LIST<i>]
+    V0[:LIST<i>] => Z0[:LIST<i>]
+    0 => Z5[:i]
     (LENGTH(V0[:LIST<i>]) > 0) -> {
         MINIMUM(V0[:LIST<i>]) => Z1[:i]
         MAXIMUM(V0[:LIST<i>]) => Z2[:i]
@@ -253,7 +254,8 @@ FUNC CountingSort(V0[:LIST<i>]) => R0[:LIST<i>] {
         }
         W3(0, Z3[:CountingRange]) => offset {
             W3(0, Z4[offset :i]) => occurrence {
-                CONCAT(Z0[:LIST<i>], LIST<i>(offset + Z1[:i])) => Z0[:LIST<i>]
+                offset + Z1[:i] => Z0[Z5[:i]:i]
+                Z5[:i] + 1 => Z5[:i]
             }
         }
     }
@@ -271,14 +273,24 @@ FUNC RadixSort(V0[:LIST<NonNegativeInteger>]) => R0[:LIST<i>] {
     W {
         (Z3[:i] > Z1[:i]) -> FIN
         (Z3[:i] <= Z1[:i]) -> {
-            LIST<i>() => Z4[:LIST<i>]
-            LIST<i>() => Z5[:LIST<i>]
+            // Count zero bits to find the start of the second bucket.
+            0 => Z4[:i]
+            0 => Z5[:i]
+            W1(Z0[:LIST<i>]) => value {
+                MOD(DIV(value, Z3[:i]), 2) = 0 -> { Z5[:i] + 1 => Z5[:i] }
+            }
+            // W1 takes a snapshot, so both buckets can use the original slots.
             W1(Z0[:LIST<i>]) => value {
                 MOD(DIV(value, Z3[:i]), 2) = 1 => Z7[:b]
-                Z7[:b] -> { CONCAT(Z5[:LIST<i>], LIST<i>(value)) => Z5[:LIST<i>] }
-                !Z7[:b] -> { CONCAT(Z4[:LIST<i>], LIST<i>(value)) => Z4[:LIST<i>] }
+                Z7[:b] -> {
+                    value => Z0[Z5[:i]:i]
+                    Z5[:i] + 1 => Z5[:i]
+                }
+                !Z7[:b] -> {
+                    value => Z0[Z4[:i]:i]
+                    Z4[:i] + 1 => Z4[:i]
+                }
             }
-            CONCAT(Z4[:LIST<i>], Z5[:LIST<i>]) => Z0[:LIST<i>]
             Z3[:i] * 2 => Z3[:i]
         }
     }

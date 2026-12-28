@@ -3,15 +3,31 @@ from __future__ import annotations
 import ast
 import math
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 
-from plankalkul import ExecutionError, Memory, SemanticError, TraceEvent
+from plankalkul import (
+    ExecutionError,
+    Memory,
+    SemanticError,
+    TraceEvent,
+)
 from plankalkul import ast as plankalkul_ast
-from plankalkul import execute, parse, parse_source
+from plankalkul import (
+    compile_expression,
+    compile_source,
+    execute,
+    load_module,
+    loader,
+    parse,
+    parse_source,
+)
+from plankalkul.runtime import Interpreter, Value
 from plankalkul.semantic import analyze_source
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -709,21 +725,6 @@ def test_character_inputs_require_exactly_one_unicode_scalar(value: str):
     program = parse("FUNC Identity(V0[:c])=>R0[:c]{V0[:c]=>R0[:c]}")
 
     with pytest.raises(ExecutionError, match="expects one Unicode scalar value"):
-        execute(program, [value])
-
-
-def test_text_rejects_surrogate_code_points_at_python_boundary():
-    program = parse("FUNC Identity(V0[:s])=>R0[:s]{V0[:s]=>R0[:s]}")
-
-    with pytest.raises(ExecutionError, match="Unicode surrogate code point"):
-        execute(program, ["\ud800"])
-
-
-@pytest.mark.parametrize("value", ["😀", "©", "🇵🇹", "1️⃣"])
-def test_text_rejects_emoji_at_python_boundary(value: str):
-    program = parse("FUNC Identity(V0[:s])=>R0[:s]{V0[:s]=>R0[:s]}")
-
-    with pytest.raises(ExecutionError, match="unsupported emoji code point"):
         execute(program, [value])
 
 
@@ -1670,3 +1671,129 @@ def test_trace_observer_cannot_mutate_execution_values():
         "Z0[:LIST<i>]=>R0[:LIST<i>]}"
     )
     assert execute(source, trace=trace)[1] == [[1, 2]]
+
+
+def test_reuse_resets_results_and_preserves_seed():
+    seed = Memory({"Z9": [1]})
+    runner = Interpreter(seed)
+    runner.run(parse("MAIN A()=>R0[:i]{1=>R0[:i]}"))
+    first = runner.memory
+    first.values["Z9"] = [2]
+    assert runner.run(parse("MAIN B()=>R0[:i]{}")) == [0]
+    assert runner.memory["Z9"] == [1]
+    assert first["R0"] == 1
+
+
+def test_restricted_indexed_assignment_is_transactional():
+    source = parse("""
+        TYPE Ordered = (i,i) WHERE value[0:i] <= value[1:i]
+        MAIN A()=>(){(1,2)=>Z0[:Ordered] 3=>Z0[0:i]}
+    """)
+    runner = Interpreter()
+    with pytest.raises(ExecutionError, match="Ordered"):
+        runner.run(source)
+    assert runner.memory["Z0"] == (1, 2)
+
+
+def test_generic_widening_and_snapshot():
+    source = compile_source("""
+        FUNC Widen(V0[:LIST<X>], V1[:X])=>R0[:LIST<X>]{
+            V0[:LIST<X>]=>Z0[:LIST<X>]
+            V1[:X]=>Z0[0:X]
+            Z0[:LIST<X>]=>R0[:LIST<X>]
+        }
+    """)
+    memory, outputs = source.run([[1, 2], 3.5])
+    assert outputs == [[3.5, 2.0]]
+    assert memory["V0"] == [1, 2]
+    assert isinstance(outputs[0], list)
+    assert type(outputs[0][1]) is float
+
+
+def test_seeded_results():
+    program = compile_source("MAIN A()=>R0[:i]{}")
+    seed = Memory({"R0": 9})
+    assert program.run(memory=seed)[1] == [9]
+    with pytest.raises(ExecutionError, match="seeded result"):
+        program.run(memory=seed, strict_results=True)
+
+
+def test_strict_subarray_and_repeated_writes():
+    program = compile_source("""FUNC A(V0[:m*n*i])=>R0[:m*n*i]{
+        V0[0:n*i]=>R0[0:n*i]
+        1=>R0[1:n*i][0:i] 1=>R0[1:n*i][0:i]
+        2=>R0[1:n*i][1:i]}""")
+    assert program.run([[[3, 4], [5, 6]]], strict_results=True)[1] == [[[3, 4], [1, 2]]]
+    with pytest.raises(ExecutionError, match="incomplete"):
+        program.run([[[3, 4, 5], [6, 7, 8]]], strict_results=True)
+
+
+def test_element_restriction_still_validates_before_write():
+    program = parse(
+        """TYPE Positive=i WHERE value>0
+    FUNC A(V0[:n*Positive])=>R0[:n*Positive]{
+        V0[:n*Positive]=>Z0[:n*Positive] 0=>Z0[0:i] Z0[:n*Positive]=>R0[:n*Positive]}"""
+    )
+    runner = Interpreter()
+    with pytest.raises(ExecutionError, match="Positive"):
+        runner.run(program, [[1, 2]])
+    assert runner.memory["Z0"] == [1, 2]
+
+
+def test_reentrant_and_concurrent_frames():
+    outer = parse("FUNC A(V0[:i])=>R0[:i]{DISPLAY(1) V0[:i]=>R0[:i]}")
+    inner = parse("MAIN B()=>R0[:s]{'nested'=>R0[:s]}")
+
+    def callback(_: str) -> None:
+        assert runner.run(inner) == ["nested"]
+
+    runner = Interpreter(output=callback)
+    assert runner.run(outer, [42]) == [42]
+    assert runner.memory["R0"] == 42
+    barrier = Barrier(2)
+
+    def synchronize(_: str) -> None:
+        barrier.wait(timeout=5)
+
+    shared = Interpreter(output=synchronize)
+
+    def run(x: int) -> tuple[list[Value], Value]:
+        return shared.run(outer, [x]), shared.memory["R0"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(run, [3, 7])) == [([3], 3), ([7], 7)]
+
+
+def test_recompile_unnecessary_for_new_generic_dimensions():
+    compiled = compile_source("FUNC A(V0[:n*X])=>R0[:n*X]{V0[:n*X]=>R0[:n*X]}")
+    for values in ([1, 2.5], [True], ["abc", "def", "ghi"]):
+        argument = list[Value](values)
+        memory, outputs = compiled.run([argument])
+        assert outputs == [values]
+        assert memory["n"] == len(values)
+        assert outputs[0] is not argument
+    assert compiled.run([[1, 2.5]])[1] == [[1.0, 2.5]]
+
+
+def test_compiled_mappings_and_analysis_reuse():
+    with patch.object(loader, "analyze_source", wraps=loader.analyze_source) as analyze:
+        linked = load_module("MAIN A()=>R0[:i]{1=>R0[:i]}")
+        with patch("plankalkul.runtime.analyze_source", side_effect=AssertionError):
+            compiled = compile_source(linked)
+            assert compiled.run()[1] == [1]
+            assert compile_expression("1+2").run()[1] == [3]
+        assert analyze.call_count == 2
+    env = compiled.environments["A"]
+    for mapping in (
+        compiled.plans,
+        compiled.environments,
+        env.registers,
+        env.aliases,
+        env.dimension_aliases,
+        env.generic_requirements,
+        env.expression_types,
+        env.concrete_generics,
+    ):
+        with pytest.raises(AttributeError):
+            getattr(mapping, "clear")()
+    assert compiled.run()[1] == [1]

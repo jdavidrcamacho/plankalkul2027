@@ -405,7 +405,8 @@ FORALL EXISTS SELECT_ONE SELECT_ALL
 LENGTH FIRST LAST MINIMUM MAXIMUM INSERT CONCAT DISPLAY
 DIV MOD REVERSE_LIST UNIQUE_LIST SLICE_LIST INTERSECTION DIFFERENCE
 SUBSET FIND_TEXT SPLIT_TEXT JOIN_TEXT REPLACE_TEXT TRIM_TEXT
-SUM_FLOATS MODE_FLOAT ROUND_EVEN SCALE_FLOAT
+SUM_FLOATS MODE_FLOAT MEAN_FLOAT PVAR_FLOAT PSTDEV_FLOAT
+ROUND_EVEN SCALE_FLOAT
 IS_STRING IS_BOOL IS_FLOAT IS_INTEGER
 N W W0 W1 W2 W3 W4 W5 FIN
 \end{lstlisting}
@@ -715,8 +716,10 @@ Expression & What it does & Result \\
 for \code{LIST<i>(6,\allowbreak{} 3,\allowbreak{} 5)}, the first item is \code{6}, the last is \code{5}, the minimum is \code{3}, and the maximum is \code{6}.
 
 The library also uses \code{REVERSE\_LIST}, \code{SLICE\_LIST} (inclusive bounds),
-\code{UNIQUE\_LIST} (first occurrence), \code{SUM\_FLOATS} (compensated sum)
+\code{UNIQUE\_LIST} (first occurrence, including nested collections), \code{SUM\_FLOATS} (compensated sum)
 and \code{MODE\_FLOAT} (first occurrence breaks ties).
+\code{MEAN\_FLOAT}, \code{PVAR\_FLOAT} and \code{PSTDEV\_FLOAT} compute
+the mean, population variance and population standard deviation.
 \code{FIND\_TEXT}, \code{SPLIT\_TEXT}, \code{JOIN\_TEXT}, \code{REPLACE\_TEXT}
 and \code{TRIM\_TEXT} take the same arguments as the corresponding string plans.
 \code{ROUND\_EVEN} rounds to the nearest integer with even ties.
@@ -1044,7 +1047,7 @@ square roots require nonnegative values and logarithms require positive values. 
 \code{Sin}, \code{Cos}, and \code{Tan} take radians and return approximate binary64 values. Their exported input type \code{Trig\allowbreak{}Argument} accepts only the inclusive interval from -1,000,000 to 1,000,000 radians. Quadrant reduction uses \code{Pi} from the constants library and a three-part split of pi/2, followed by a Taylor recurrence on a small interval. Larger arguments are rejected because they require a different reduction method. For zero, sine and tangent are zero, and cosine is one. Tangent divides sine by cosine and is sensitive near odd multiples of pi/2. A binary64 approximation to pi/2 is not the exact pole and gives a large finite value. There is no tolerance-based pole rejection; a computed zero divisor or non-finite result raises an execution error. Correct rounding is not guaranteed.
 
 \paragraph{Hypotenuse, logarithms, statistics, and linear algebra.}
-\code{Hypot(x, y)} scales magnitudes before squaring, avoiding unnecessary overflow and underflow. \code{LogBase(x, base)} reuses natural logarithms; x must be positive, and the exported \code{Logarithm\allowbreak{}Base} type requires a positive base different from one. Bases below one are valid. \code{lib/statistics} exports \code{Mean}, \code{Median}, \code{Mode}, \code{Variance}, and \code{StdDev}. Each takes \code{Nonempty\allowbreak{}Numbers}, a nonempty list of finite reals, and returns one real. Variance and standard deviation are population statistics (divide by n); singletons give zero. Mode uses exact equality and returns the first encountered value on ties. Mean avoids raw-sum overflow; median sorts a copy; standard deviation scales deviations. Variance rescales the mean squared deviation directly and can overflow even when standard deviation fits. Rounding, cancellation, and underflow still apply. \code{lib/linear-algebra} exports \code{VectorAdd}, \code{DotProduct}, \code{MatrixAdd}, \code{Transpose}, and \code{MatrixMultiply} on real arrays. Shared symbolic dimensions enforce lengths and rectangular shapes. Multiplying m-by-n and n-by-p matrices returns m-by-p; transpose swaps the dimensions. Empty vectors have dot product zero. Empty matrix axes require known dimensions: \code{[[], []]} can be transposed, but \code{[]} alone leaves its width unknown. These plans preserve inputs and use ordinary binary64 arithmetic and loops; intermediate overflow is an error, and accumulation is not compensated.
+\code{Hypot(x, y)} scales magnitudes before squaring, avoiding unnecessary overflow and underflow. \code{LogBase(x, base)} reuses natural logarithms; x must be positive, and the exported \code{Logarithm\allowbreak{}Base} type requires a positive base different from one. Bases below one are valid. \code{lib/statistics} exports \code{Mean}, \code{Median}, \code{Mode}, \code{Variance}, and \code{StdDev}. Each takes \code{Nonempty\allowbreak{}Numbers}, a nonempty list of finite reals, and returns one real. Variance and standard deviation are population statistics (divide by n); singletons give zero. Mode uses exact equality and returns the first encountered value on ties. Mean and variance use exact accumulation before rounding. Median sorts a copy. Standard deviation uses power-of-two scaling. Variance measures squared deviations from the unrounded mean and can overflow even when standard deviation fits. Rounding, cancellation, and underflow still apply. \code{lib/linear-algebra} exports \code{VectorAdd}, \code{DotProduct}, \code{MatrixAdd}, \code{Transpose}, and \code{MatrixMultiply} on real arrays. Shared symbolic dimensions enforce lengths and rectangular shapes. Multiplying m-by-n and n-by-p matrices returns m-by-p; transpose swaps the dimensions. Empty vectors have dot product zero. Empty matrix axes require known dimensions: \code{[[], []]} can be transposed, but \code{[]} alone leaves its width unknown. These plans preserve inputs and use ordinary binary64 arithmetic and loops; intermediate overflow is an error, and accumulation is not compensated.
 
 \paragraph{Constants and units.}
 The constants library includes 93 mathematical and 57 physical constant plans. Each has zero inputs and returns one binary64 value. The table's unit 1 means dimensionless. Physical values carry neither units nor measurement uncertainty at runtime. Measured constants return central estimates; truncated source values cannot gain precision. Most physical entries use CODATA 2022 values from the \href{https://physics.nist.gov/cuu/Constants/}{NIST constants database}, while alternative and cosmological values retain their named sources. Mathematical entries follow the \href{https://en.wikipedia.org/wiki/List_of_mathematical_constants}{list of mathematical constants}. \code{Brun\allowbreak{}Constant}, \code{Viswanath\allowbreak{}Constant} and \code{Embree\allowbreak{}Trefethen\allowbreak{}Constant} have shorter source precision. \code{Mills\allowbreak{}Constant} uses a value conditional on the Riemann hypothesis. \code{Chaitin\allowbreak{}Constant} is a specific machine-dependent finite prefix, not a universal halting probability. \code{Feigenbaum\allowbreak{}Alpha} is a positive magnitude; \code{Golden\allowbreak{}Angle} and \code{Magic\allowbreak{}Angle} use radians. \code{Logarithmic\allowbreak{}Capacity\allowbreak{}Unit\allowbreak{}Square} refers to a square, not a disk. Alternative cosmological and weak-mixing definitions have distinct plan names.
@@ -1128,7 +1131,8 @@ collection-operation ::= ("LENGTH" | "FIRST" | "LAST"
                     | "JOIN_TEXT" | "SCALE_FLOAT")
                     "(" expression "," expression ")"
                     | ("REVERSE_LIST" | "UNIQUE_LIST" | "TRIM_TEXT"
-                    | "SUM_FLOATS" | "MODE_FLOAT" | "ROUND_EVEN")
+                    | "SUM_FLOATS" | "MODE_FLOAT" | "MEAN_FLOAT"
+                    | "PVAR_FLOAT" | "PSTDEV_FLOAT" | "ROUND_EVEN")
                     "(" expression ")"
                     | ("INSERT" | "SLICE_LIST" | "REPLACE_TEXT")
                     "(" expression "," expression

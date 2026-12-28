@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from collections.abc import Mapping
+from dataclasses import dataclass, field, fields, replace
+from types import MappingProxyType
 
 from . import ast
 from .errors import SemanticError
@@ -205,14 +207,20 @@ class TypeEnvironment:
         expression_types: Inferred types keyed by node identity in the checked AST.
     """
 
-    registers: dict[str, ValueType]
-    aliases: dict[str, str]
-    concrete_generics: dict[str, str]
-    generic_requirements: dict[str, frozenset[str]]
-    dimension_aliases: dict[str, str]
-    expression_types: dict[int, ValueType] = field(
+    registers: Mapping[str, ValueType]
+    aliases: Mapping[str, str]
+    concrete_generics: Mapping[str, str]
+    generic_requirements: Mapping[str, frozenset[str]]
+    dimension_aliases: Mapping[str, str]
+    expression_types: Mapping[int, ValueType] = field(
         default_factory=dict, compare=False, repr=False
     )
+
+    def __post_init__(self) -> None:
+        """Freeze owned snapshots, including bindings and expression metadata."""
+        for member in fields(self):
+            data = getattr(self, member.name)
+            object.__setattr__(self, member.name, MappingProxyType(dict(data)))
 
     def variable_type(self, variable: ast.Variable) -> ValueType:
         """Return the residual type of a checked variable occurrence.

@@ -2,6 +2,42 @@
 
 from __future__ import annotations
 
+from .errors import ExecutionError
+
+
+def check_output_size(value: object, remaining: int, quoted: bool = False) -> int:
+    """Check display length without constructing a potentially large rendering."""
+    if isinstance(value, (list, tuple, set)):
+        overhead = 2 + max(0, len(value) - 1) * 2
+        if isinstance(value, tuple) and len(value) == 1:
+            overhead += 1
+        if isinstance(value, set) and not value:
+            overhead = 5
+        remaining -= overhead
+        if remaining < 0:
+            raise ExecutionError("output_chars limit exceeded")
+        for child in value:
+            remaining = check_output_size(child, remaining, True)
+        return remaining
+    if isinstance(value, str):
+        remaining -= len(value)
+        if quoted and remaining >= 0:
+            remaining -= 2
+            for char in value:
+                if remaining < 0:
+                    break
+                remaining -= 1 if char == "'" else len(repr(char)) - 3
+    else:
+        if type(value) is int:
+            # 0.30102 is a lower bound for log10(2).
+            minimum = max(0, value.bit_length() - 1) * 30102 // 100000 + 1 + (value < 0)
+            if minimum > remaining:
+                raise ExecutionError("output_chars limit exceeded")
+        remaining -= len(format_value(value))
+    if remaining < 0:
+        raise ExecutionError("output_chars limit exceeded")
+    return remaining
+
 
 def format_value(value: object, *, quote_text: bool = False) -> str:
     """Render a language value with stable collection ordering.
@@ -39,7 +75,12 @@ def format_value(value: object, *, quote_text: bool = False) -> str:
             + ", ".join(sorted(format_value(item, quote_text=True) for item in value))
             + "}"
         )
-    return str(value)
+    try:
+        return str(value)
+    except ValueError as error:
+        raise ExecutionError(
+            "integer exceeds the host decimal rendering limit"
+        ) from error
 
 
 def error_label(*, color: bool = False) -> str:

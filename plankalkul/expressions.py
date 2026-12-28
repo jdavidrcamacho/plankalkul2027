@@ -7,7 +7,6 @@ from .errors import SemanticError
 from .loader import ModuleResolver, _Linker
 from .runtime import CompiledProgram, compile_source
 from .type_model import Value, ValueType
-from .typecheck import TypeChecker
 
 
 def _reference(value: ValueType) -> ast.TypeRef:
@@ -36,13 +35,20 @@ def compile_expression(
     if not isinstance(entry.body, ast.Display):
         raise SemanticError("expected an expression")
     value = entry.body.value
-    checker = TypeChecker(entry)
-    checker.check()
-    reference = _reference(checker.expression_type(value))
+    environments = dict(compile_source(linked).environments)
+    environment = environments[entry.name]
+    inferred = environment.expression_types[id(value)]
+    reference = _reference(inferred)
     target = ast.Variable("R0", (ast.Access(None, reference),))
     result = replace(entry, outputs=(target,), body=ast.Assignment(value, target))
-    return compile_source(
-        replace(linked, plans=(*linked.plans[:-1], result), entry_plans=(entry.name,))
+    # Only the synthetic result register is new. All expression nodes and
+    # their checked identities are unchanged.
+    environments[entry.name] = replace(
+        environment, registers={**environment.registers, "R0": inferred}
+    )
+    return CompiledProgram(
+        replace(linked, plans=(*linked.plans[:-1], result), entry_plans=(entry.name,)),
+        environments,
     )
 
 

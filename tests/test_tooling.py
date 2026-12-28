@@ -8,6 +8,7 @@ import pytest
 from plankalkul import execute, parse_source
 from plankalkul.errors import ParseError
 from plankalkul.lexer import tokenize
+from plankalkul.runtime import TraceEvent
 from plankalkul.tooling import format_source, inspect_json, repl
 
 
@@ -115,3 +116,25 @@ def test_repl_handles_eof_and_rejects_import_escape(tmp_path):
 
     repl(root=tmp_path, read=read, write=output.append)
     assert any("escapes its root" in text for text in output)
+
+
+@pytest.mark.parametrize("eol", ["\r", "\n", "\r\n"])
+def test_spans_and_formatter(eol):
+    source = f"MAIN A()=>(){{// comment{eol} DISPLAY('a\\n') {eol}}}"
+    event_log: list[TraceEvent] = []
+    program = parse_source(source, filename="é.plkk")
+    execute(program, trace=event_log.append, trace_memory=False, output=lambda _: None)
+    event = next(e for e in event_log if e.statement == "Display")
+    assert event.span is not None
+    assert (
+        event.span.filename,
+        event.span.line,
+        event.span.column,
+        event.span.end_column,
+    ) == ("é.plkk", 2, 2, 16)
+    assert not any(e.memory for e in event_log)
+    formatted = format_source(source)
+    assert format_source(formatted) == formatted
+    assert [(t.kind, t.value) for t in tokenize(source)] == [
+        (t.kind, t.value) for t in tokenize(formatted)
+    ]

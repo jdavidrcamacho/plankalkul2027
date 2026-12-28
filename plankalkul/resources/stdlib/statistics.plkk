@@ -1,23 +1,12 @@
 //*** Module for descriptive statistics of finite real lists. ***//
 
-IMPORT 'lib/math' {Abs => Absolute; Max => Maximum; SqRoot => Root}
 IMPORT 'lib/lists' {SortList => Sort}
 
 TYPE NonemptyNumbers = LIST<f> WHERE N(value) > 0
 
-// Calculate the mean incrementally, avoiding an overflowing raw sum.
+// Accumulate exactly before rounding the mean to binary64.
 FUNC Mean(V0[:NonemptyNumbers]) => R0[:f]{
-    FIRST(V0[:NonemptyNumbers]) => Z0[:f]
-    1 => Z1[:i]
-    W3(1, N(V0[:NonemptyNumbers])) => index {
-        Z1[:i] + 1 => Z1[:i]
-        V0[index:f] => Z2[:f]
-        // Same-sign differences are safe; opposite signs use a weighted sum.
-        (Z0[:f] >= 0.0 & Z2[:f] >= 0.0) | (Z0[:f] <= 0.0 & Z2[:f] <= 0.0) => Z3[:b]
-        Z3[:b] -> { Z0[:f] + (Z2[:f] - Z0[:f]) / Z1[:i] => Z0[:f] }
-        !Z3[:b] -> { Z0[:f] * ((Z1[:i] - 1) / Z1[:i]) + Z2[:f] / Z1[:i] => Z0[:f] }
-    }
-    Z0[:f] => R0[:f]
+    MEAN_FLOAT(V0[:NonemptyNumbers]) => R0[:f]
 }
 
 // Return the middle sorted value, or the mean of the two middle values.
@@ -38,41 +27,11 @@ FUNC Mode(V0[:NonemptyNumbers]) => R0[:f]{
     MODE_FLOAT(V0[:NonemptyNumbers]) => R0[:f]
 }
 
-// Population standard deviation, using scaled deviations instead of raw squares.
-PLAN ScaledMoments(V0[:NonemptyNumbers]) => (R0[:f], R1[:f]) {
-    Mean(V0[:NonemptyNumbers]) => Z0[:f]
-    0.0 => Z1[:f]
-    W1(V0[:NonemptyNumbers]) => item {
-        Absolute(item) => Z2[:f]
-        Maximum(Z1[:f], Z2[:f]) => Z1[:f]
-    }
-    Z1[:f] => R1[:f]
-    0.0 => R0[:f]
-    Z1[:f] > 0.0 -> {
-        0.0 => Z3[:f]
-        // Online mean of squared scaled deviations keeps the accumulator bounded.
-        0 => Z4[:i]
-        W1(V0[:NonemptyNumbers]) => item {
-            0.0 => Z5[:f]
-            (item >= 0.0 & Z0[:f] >= 0.0) | (item <= 0.0 & Z0[:f] <= 0.0) => Z6[:b]
-            Z6[:b] -> { (item - Z0[:f]) / Z1[:f] => Z5[:f] }
-            !Z6[:b] -> { item / Z1[:f] - Z0[:f] / Z1[:f] => Z5[:f] }
-            Z4[:i] + 1 => Z4[:i]
-            Z3[:f] + (Z5[:f] * Z5[:f] - Z3[:f]) / Z4[:i] => Z3[:f]
-        }
-        Z3[:f] => R0[:f]
-    }
-}
-
-// Restore the scale after taking the square root.
+// Population moments use the unrounded mean.
 FUNC StdDev(V0[:NonemptyNumbers]) => R0[:f]{
-    ScaledMoments(V0[:NonemptyNumbers]) => (Z0[:f], Z1[:f])
-    Root(Z0[:f]) => Z2[:f]
-    Z2[:f] * Z1[:f] => R0[:f]
+    PSTDEV_FLOAT(V0[:NonemptyNumbers]) => R0[:f]
 }
 
-// Population variance (divide by n, not n-1); a singleton has variance zero.
 FUNC Variance(V0[:NonemptyNumbers]) => R0[:f]{
-    ScaledMoments(V0[:NonemptyNumbers]) => (Z0[:f], Z1[:f])
-    Z0[:f] * Z1[:f] * Z1[:f] => R0[:f]
+    PVAR_FLOAT(V0[:NonemptyNumbers]) => R0[:f]
 }

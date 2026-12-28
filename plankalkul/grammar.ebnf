@@ -47,7 +47,7 @@ type-check     ::= ("IS_STRING" | "IS_BOOL" | "IS_FLOAT" | "IS_INTEGER")
 collection-operation ::= ("LENGTH" | "FIRST" | "LAST" | "MINIMUM" | "MAXIMUM")
                          "(" expression ")"
                        | ("REVERSE_LIST" | "UNIQUE_LIST" | "TRIM_TEXT" | "SUM_FLOATS"
-                          | "MODE_FLOAT" | "ROUND_EVEN") "(" expression ")"
+                          | "MODE_FLOAT" | "MEAN_FLOAT" | "PVAR_FLOAT" | "PSTDEV_FLOAT" | "ROUND_EVEN") "(" expression ")"
                        | ("INTERSECTION" | "DIFFERENCE" | "SUBSET" | "FIND_TEXT"
                           | "SPLIT_TEXT" | "JOIN_TEXT" | "SCALE_FLOAT")
                          "(" expression "," expression ")"

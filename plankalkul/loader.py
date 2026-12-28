@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, fields, is_dataclass, replace
 from importlib import resources
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from types import MappingProxyType
 from typing import Protocol, cast
 
 from . import ast
@@ -112,7 +113,8 @@ class _Linker:
             tuple(self.ordered_plans),
             entry_plans=tuple(plan.name for plan in root.plans if plan.kind != "PLAN"),
         )
-        analyze_source(result, resolved=True)
+        checked = analyze_source(result, resolved=True)
+        object.__setattr__(result, "_environments", MappingProxyType(checked))
         return result
 
     def _module(

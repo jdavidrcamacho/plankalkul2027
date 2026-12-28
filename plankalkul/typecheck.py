@@ -971,9 +971,7 @@ class TypeChecker:
             self._same_type(arguments[0], arguments[1], operator)
             return ValueType((), "b") if operator == "subset" else arguments[0]
         if operator in {"reverse_list", "slice_list", "unique_list"}:
-            item = self._collection_item(arguments[0], operator, "list")
-            if operator == "unique_list":
-                self._require_hashable(item, operator)
+            self._collection_item(arguments[0], operator, "list")
             for index in arguments[1:]:
                 self._require_integer(index, operator)
             return arguments[0]

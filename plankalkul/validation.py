@@ -123,6 +123,8 @@ class RuntimeTypeChecker:
             return self._finish(checked_array, expected, context)
 
         if expected.collection:
+            if self.budget and isinstance(value, (list, tuple, set)):
+                self.budget.check("collection_elements", len(value))
             if expected.item is None:
                 raise ExecutionError("collection requires an element type")
             if expected.collection == "list":
@@ -157,6 +159,8 @@ class RuntimeTypeChecker:
             )
             return self._finish(checked_tuple, expected, context)
 
+        if self.budget and isinstance(value, str):
+            self.budget.check("string_chars", len(value))
         if self.budget and type(value) is int:
             self.budget.check("integer_bits", value.bit_length())
         base = expected.base

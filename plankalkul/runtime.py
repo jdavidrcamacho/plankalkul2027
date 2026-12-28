@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import copy
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import partial
+from math import prod
+from types import MappingProxyType
 
 from . import ast, intrinsics, operators
 from .errors import ExecutionError, SemanticError
 from .limits import Budget, ExecutionLimits
 from .named_types import resolve_program_types, resolve_source_types
-from .output import format_value
+from .output import check_output_size, format_value
 from .parser import parse_source
 from .semantic import analyze, analyze_source
 from .type_model import Value as Value
@@ -108,6 +112,107 @@ class TraceEvent:
 
 
 class Interpreter:
+    """Reusable interpreter configuration with a fresh frame per call."""
+
+    def __init__(
+        self,
+        memory: Memory | None = None,
+        source_file: ast.SourceFile | None = None,
+        output: Callable[[str], None] | None = None,
+        trace: Callable[[TraceEvent], None] | None = None,
+        depth: int = 0,
+        environments: Mapping[str, TypeEnvironment] | None = None,
+        limits: ExecutionLimits | None = None,
+        budget: Budget | None = None,
+        plans: Mapping[str, ast.Program] | None = None,
+        trace_memory: bool = True,
+        strict_results: bool = False,
+    ):
+        """Snapshot the seed and create a factory for independent invocations."""
+        seed = (memory or Memory()).copy()
+        self._memory = ContextVar[Memory]("last_memory", default=seed.copy())
+        self._frame = partial(
+            ExecutionFrame,
+            seed,
+            source_file,
+            output,
+            trace,
+            depth,
+            environments,
+            limits,
+            budget,
+            plans,
+            trace_memory,
+            strict_results,
+        )
+
+    @property
+    def memory(self) -> Memory:
+        """Return the last completed invocation's memory in this context."""
+        return self._memory.get()
+
+    def run(self, program: ast.Program, inputs: Iterable[Value] = ()) -> list[Value]:
+        """Run independently even when an observer calls back into this instance."""
+        frame = self._frame()
+        try:
+            return frame.run(program, inputs)
+        finally:
+            self._memory.set(frame.memory)
+
+
+def _independent_cells(value_type: ValueType) -> bool:
+    """Return whether every contract applies only to a full array cell."""
+    return (
+        bool(value_type.dimensions)
+        and not value_type.elements
+        and all(
+            rule.array_depth == len(value_type.dimensions)
+            for rule in value_type.restrictions
+        )
+    )
+
+
+@dataclass
+class _PendingArray:
+    """Flat initialization flags for a rectangular array of scalar leaves."""
+
+    shape: list[int]
+    flags: bytearray
+    remaining: int
+
+    @classmethod
+    def create(cls, value: Value, rank: int) -> _PendingArray:
+        """Infer reachable dimensions from the rectangular default."""
+        shape = []
+        count = 1
+        for _ in range(rank):
+            if not isinstance(value, list):
+                raise ExecutionError("invalid result shape")
+            shape.append(len(value))
+            count *= len(value)
+            if not value:
+                break
+            value = value[0]
+        return cls(shape, bytearray((count + 7) // 8), count)
+
+    def mark(self, indices: list[int]) -> None:
+        """Mark a cell or a contiguous subarray once, ignoring repeat writes."""
+        if len(indices) > len(self.shape):
+            return
+        start = 0
+        size = prod(self.shape)
+        for index, dimension in zip(indices, self.shape):
+            size //= dimension
+            start += index * size
+        for i in range(start, start + size):
+            byte, bit = divmod(i, 8)
+            mask = 1 << bit
+            if not self.flags[byte] & mask:
+                self.flags[byte] |= mask
+                self.remaining -= 1
+
+
+class ExecutionFrame:
     """Execute a parsed program against isolated memory.
 
     Attributes:
@@ -123,10 +228,10 @@ class Interpreter:
         output: Callable[[str], None] | None = None,
         trace: Callable[[TraceEvent], None] | None = None,
         depth: int = 0,
-        environments: dict[str, TypeEnvironment] | None = None,
+        environments: Mapping[str, TypeEnvironment] | None = None,
         limits: ExecutionLimits | None = None,
         budget: Budget | None = None,
-        plans: dict[str, ast.Program] | None = None,
+        plans: Mapping[str, ast.Program] | None = None,
         trace_memory: bool = True,
         strict_results: bool = False,
     ):
@@ -147,7 +252,7 @@ class Interpreter:
             strict_results: Require explicit assignment of all result leaves.
             trace_memory: Include memory snapshots in trace events.
         """
-        self._seed = (memory or Memory()).copy()
+        self._seed = memory or Memory()
         self.memory = self._seed.copy()
         self.plans = (
             plans
@@ -155,8 +260,9 @@ class Interpreter:
             else ({p.name: p for p in source_file.plans} if source_file else {})
         )
         self.limits = limits
-        self._shared_budget = budget
-        self.budget = budget
+        self.budget = budget or (Budget(limits) if limits else None)
+        self._stored_bindings: dict[str, dict[str, str]] = {}
+        self._pending_arrays: dict[str, _PendingArray] = {}
         self.trace_memory = trace_memory
         self.strict_results = strict_results
         self.type_checker: RuntimeTypeChecker | None = None
@@ -183,17 +289,16 @@ class Interpreter:
             SemanticError: If the program fails semantic or static type checks.
             ExecutionError: If inputs or an operation are invalid at runtime.
         """
-        self.memory = self._seed.copy()
-        self.loop_scopes.clear()
-        self.pending_results.clear()
-        self._stored_bindings: dict[str, dict[str, str]] = {}
-        self.budget = self._shared_budget or (
-            Budget(self.limits) if self.limits else None
-        )
         if self.budget:
             self.budget.check("call_depth", self.depth)
         try:
             return self._run(program, inputs)
+        except ValueError as error:
+            if "integer string conversion" not in str(error):
+                raise
+            raise ExecutionError(
+                "integer exceeds the host decimal rendering limit"
+            ) from error
         except RecursionError as error:
             raise ExecutionError("execution nesting too deep") from error
 
@@ -227,6 +332,10 @@ class Interpreter:
             self._bind_input(variable, value)
 
         for output in program.outputs:
+            if self.strict_results and output.name in self._seed.values:
+                raise ExecutionError(
+                    f"strict results prohibit seeded result {output.name!r}"
+                )
             if output.name not in self.memory.values:
                 try:
                     self._initialize_result(output)
@@ -239,7 +348,8 @@ class Interpreter:
         for output in program.outputs:
             if output.name not in self.memory.values:
                 self._initialize_result(output)
-            if self.pending_results.get(output.name):
+            pending = self._pending_arrays.get(output.name)
+            if self.pending_results.get(output.name) or (pending and pending.remaining):
                 raise ExecutionError(
                     f"result {output.name!r} has incomplete construction"
                 )
@@ -273,6 +383,14 @@ class Interpreter:
         self._observe("before", statement)
         try:
             self._execute_statement(statement)
+        except ValueError as error:
+            if "integer string conversion" not in str(error):
+                raise
+            diagnostic = ExecutionError(
+                "integer exceeds the host decimal rendering limit"
+            )
+            diagnostic.locate(statement.span)
+            raise diagnostic from error
         except ExecutionError as error:
             error.locate(statement.span)
             raise
@@ -293,7 +411,13 @@ class Interpreter:
             return
 
         if isinstance(statement, ast.Display):
-            text = format_value(self._evaluate(statement.value))
+            displayed = self._evaluate(statement.value)
+            if self.budget and self.budget.limits.output_chars is not None:
+                check_output_size(
+                    displayed,
+                    self.budget.limits.output_chars - self.budget.output_chars,
+                )
+            text = format_value(displayed)
             if self.budget:
                 self.budget.consume("output_chars", len(text))
             if self.output is None:
@@ -312,7 +436,7 @@ class Interpreter:
                 raise ExecutionError("plan calls require source-file context")
             arguments = [self._evaluate(item) for item in statement.arguments]
             callee = self.plans[statement.plan]
-            child_interpreter = Interpreter(
+            child_interpreter = ExecutionFrame(
                 source_file=self.source_file,
                 output=self.output,
                 trace=self.trace,
@@ -491,8 +615,13 @@ class Interpreter:
     def _evaluate(self, expression: ast.Expression) -> Value:
         """Enforce the integer limit on intermediate results too."""
         value = self._evaluate_value(expression)
-        if self.budget and type(value) is int:
-            self.budget.check("integer_bits", value.bit_length())
+        if self.budget:
+            if type(value) is int:
+                self.budget.check("integer_bits", value.bit_length())
+            elif isinstance(value, str):
+                self.budget.check("string_chars", len(value))
+            elif isinstance(value, set):
+                self.budget.check("collection_elements", len(value))
         return value
 
     def _evaluate_value(self, expression: ast.Expression) -> Value:
@@ -530,7 +659,7 @@ class Interpreter:
                     .has_restrictions()
                 ):
                     return operators.number(assignment.value.value)
-            child = Interpreter(
+            child = ExecutionFrame(
                 source_file=self.source_file,
                 output=self.output,
                 trace=self.trace,
@@ -547,6 +676,8 @@ class Interpreter:
         if isinstance(expression, ast.Boolean):
             return expression.value
         if isinstance(expression, (ast.Character, ast.String)):
+            if self.budget:
+                self.budget.allocate("string_chars", len(expression.value))
             return expression.value
         if isinstance(expression, ast.TupleValue):
             return tuple(self._evaluate(item) for item in expression.items)
@@ -557,6 +688,8 @@ class Interpreter:
             item_type = self._resolved_value_type(
                 ValueType.from_ref(expression.item_type)
             )
+            if self.budget:
+                self.budget.allocate("collection_elements", len(expression.items))
             values = [self._evaluate(item) for item in expression.items]
             container = ValueType((), "", collection=expression.kind, item=item_type)
             literal = self.type_checker.check(
@@ -638,6 +771,8 @@ class Interpreter:
                 and isinstance(left, str)
                 and isinstance(right, str)
             ):
+                if self.budget:
+                    self.budget.allocate("string_chars", len(left) + len(right))
                 return left + right
             if (
                 expression.operator in {"<", ">", "<=", ">="}
@@ -657,6 +792,13 @@ class Interpreter:
                         f"operator {expression.operator!r} requires Boolean operands"
                     )
                 return left and right if expression.operator == "&" else left or right
+            if (
+                self.budget
+                and expression.operator == "*"
+                and type(left) is int
+                and type(right) is int
+            ):
+                self.budget.product(left, right)
             try:
                 left_number = operators.number(left)
                 right_number = operators.number(right)
@@ -691,24 +833,26 @@ class Interpreter:
         """Construct independent cells, bind sizes, and check restrictions."""
         value_type = ValueType.from_ref(expression.type)
         sizes = [self._evaluate(size) for size in expression.sizes]
-        for name, size in zip(value_type.dimensions, sizes):
-            checked_size = self._require_dimension(name, size)
-            self._reconcile_dimension(name, checked_size, "array construction")
+        shape: list[int] = []
         leaf = value_type
-        for _ in sizes:
+        cells = 1
+        slots = 0
+        for name, size in zip(value_type.dimensions, sizes):
+            count = self._require_dimension(name, size)
+            self._reconcile_dimension(name, count, "array construction")
             leaf = leaf.element()
+            if cells:
+                shape.append(count)
+                cells *= count
+                slots += cells
+        if self.budget:
+            self.budget.allocate("array_elements", slots)
         assert self.type_checker is not None
         value = self.type_checker.check(
             self._evaluate(expression.initializer), leaf, "array initializer"
         )
-        slots = 0
-        for size in reversed(sizes):
-            if not isinstance(size, int):
-                raise ExecutionError("array size must be an integer")
-            slots = size * (1 + slots)
-            if self.budget:
-                self.budget.consume("array_elements", slots)
-            value = [copy.deepcopy(value) for _ in range(size)]
+        for count in reversed(shape):
+            value = [copy.deepcopy(value) for _ in range(count)]
         checked = self.type_checker.check(value, value_type, "array construction")
         assert isinstance(checked, list)
         self._validate_typed_shape(checked, value_type, "array construction")
@@ -722,7 +866,7 @@ class Interpreter:
         operator = expression.operator
         collection = values[0]
         if operator in intrinsics.ARITIES:
-            return intrinsics.evaluate(operator, values)
+            return intrinsics.evaluate(operator, values, self.budget)
         if operator in {"div", "mod"}:
             left, right = values
             if type(left) is not int or type(right) is not int:
@@ -764,6 +908,8 @@ class Interpreter:
                 raise ExecutionError(
                     f"INSERT() index {index} is outside 0..{len(collection)}"
                 )
+            if self.budget:
+                self.budget.allocate("collection_elements", len(collection) + 1)
             result = copy.deepcopy(collection)
             assert self.type_checker is not None
             list_type = self._runtime_expression_type(expression.arguments[0])
@@ -777,11 +923,18 @@ class Interpreter:
         if operator == "concat":
             left, right = values
             if isinstance(left, set) and isinstance(right, set):
+                if self.budget:
+                    self.budget.allocate(
+                        "collection_elements",
+                        len(left) + sum(item not in left for item in right),
+                    )
                 combined = copy.deepcopy(left)
                 combined.update(copy.deepcopy(right))
                 return combined
             assert isinstance(left, list) and isinstance(right, list)
-            return copy.deepcopy(left) + copy.deepcopy(right)
+            if self.budget:
+                self.budget.allocate("collection_elements", len(left) + len(right))
+            return left + right
         raise ExecutionError(f"unsupported collection operation {operator!r}")
 
     def _collection_order_key(self, item_type: ValueType) -> Callable[[Value], Value]:
@@ -829,6 +982,9 @@ class Interpreter:
                 if expression.operator == "exists" and result:
                     return True
                 if result and expression.operator in {"select_one", "select_all"}:
+                    if self.budget:
+                        self.budget.check("collection_elements", len(matches) + 1)
+                        self.budget.consume("allocation_units")
                     matches.append(copy.deepcopy(item))
         finally:
             self.loop_scopes.pop()
@@ -1246,6 +1402,7 @@ class Interpreter:
         if not indices:
             self.memory[variable.name] = value
             self.pending_results.pop(variable.name, None)
+            self._pending_arrays.pop(variable.name, None)
             if self.type_checker and self._complete_type(variable).has_generic():
                 self._stored_bindings[variable.name] = self.type_checker.bindings.copy()
             return
@@ -1253,10 +1410,16 @@ class Interpreter:
         if variable.name.startswith("R") and variable.name not in self.memory.values:
             self._initialize_result(variable)
         complete_type = self._complete_type(variable)
-        # Storage is owned by this frame. For concrete unrestricted arrays
-        # only the selected leaf needs validation. Keep contract updates atomic.
+        # _check_value has validated the replacement. Any enclosing
+        # restriction still requires a transactional whole-value check.
         direct = (
-            not complete_type.has_restrictions()
+            (
+                not complete_type.has_restrictions()
+                or (
+                    _independent_cells(complete_type)
+                    and len(indices) <= len(complete_type.dimensions)
+                )
+            )
             and (
                 not complete_type.has_generic()
                 or (
@@ -1276,7 +1439,10 @@ class Interpreter:
             variable.name,
             direct,
         )
+        bitmap = self._pending_arrays.get(variable.name)
         if direct:
+            if bitmap:
+                bitmap.mark(indices)
             self.memory[variable.name] = updated
             return
         assert self.type_checker is not None
@@ -1294,6 +1460,8 @@ class Interpreter:
         assert isinstance(checked, (bool, int, float, str, list, tuple, set))
         self._validate_typed_shape(checked, complete_type, context)
         self.memory[variable.name] = checked
+        if bitmap:
+            bitmap.mark(indices)
         if not remaining and complete_type.has_generic():
             self._stored_bindings[variable.name] = self.type_checker.bindings.copy()
         if remaining:
@@ -1484,7 +1652,13 @@ class Interpreter:
         value_type = self._complete_type(variable)
         self._validate_typed_shape(value, value_type, "result initialization")
         self.memory[variable.name] = value
-        if self.strict_results or value_type.has_restrictions():
+        if (
+            self.strict_results or value_type.has_restrictions()
+        ) and _independent_cells(value_type):
+            self._pending_arrays[variable.name] = _PendingArray.create(
+                value, len(value_type.dimensions)
+            )
+        elif self.strict_results or value_type.has_restrictions():
             self.pending_results[variable.name] = self._construction_paths(
                 value, value_type
             )
@@ -1528,6 +1702,24 @@ class Interpreter:
         """
         value_type = self._complete_type(variable)
 
+        def slots(current: ValueType) -> int:
+            """Count only reachable slots, before allocating or debiting."""
+            total = 0
+            cells = 1
+            for name in current.dimensions:
+                if name not in self.memory.values:
+                    raise _UnresolvedDimension(
+                        f"dimension {name!r} has not been inferred"
+                    )
+                cells *= self._require_dimension(name, self.memory.values[name])
+                if not cells:
+                    return total
+                total += cells
+            return total + cells * sum(slots(t) for t in current.elements)
+
+        if self.budget:
+            self.budget.allocate("array_elements", slots(value_type))
+
         def build(current: ValueType) -> Value:
             """Recursively nest a scalar default for remaining dimensions.
 
@@ -1547,8 +1739,6 @@ class Interpreter:
                         f"dimension {name!r} has not been inferred"
                     )
                 size = self._require_dimension(name, self.memory.values[name])
-                if self.budget:
-                    self.budget.consume("array_elements", size)
                 if size == 0:
                     return []
                 return [build(current.element()) for _ in range(size)]
@@ -1755,12 +1945,17 @@ class CompiledProgram:
     """A resolved source and checked environments reusable across executions."""
 
     source: ast.SourceFile
-    environments: dict[str, TypeEnvironment]
-    plans: dict[str, ast.Program] = field(init=False, repr=False, compare=False)
+    environments: Mapping[str, TypeEnvironment]
+    plans: Mapping[str, ast.Program] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Index all linked declarations once for repeated invocations."""
-        object.__setattr__(self, "plans", {p.name: p for p in self.source.plans})
+        object.__setattr__(
+            self, "plans", MappingProxyType({p.name: p for p in self.source.plans})
+        )
+        object.__setattr__(
+            self, "environments", MappingProxyType(dict(self.environments))
+        )
 
     def run(
         self,
@@ -1792,6 +1987,8 @@ def compile_source(source: str | ast.SourceFile) -> CompiledProgram:
     """Compile source text or an already linked source file for repeated runs."""
     try:
         parsed = parse_source(source) if isinstance(source, str) else source
+        if parsed._environments is not None:
+            return CompiledProgram(parsed, parsed._environments)
         resolved, _ = resolve_source_types(parsed)
         return CompiledProgram(resolved, analyze_source(resolved, resolved=True))
     except RecursionError as error:
@@ -1858,7 +2055,7 @@ def execute(
             all_outputs: list[Value] = []
             inputs = tuple(inputs)
             for selected_main in mains:
-                interpreter = Interpreter(
+                interpreter = ExecutionFrame(
                     memory,
                     source_file,
                     output=output,
@@ -1890,7 +2087,7 @@ def execute(
         if not isinstance(program, ast.Program):
             raise ExecutionError("expected a program or source file")
         selected = program
-    interpreter = Interpreter(
+    interpreter = ExecutionFrame(
         memory,
         source_file,
         output=output,

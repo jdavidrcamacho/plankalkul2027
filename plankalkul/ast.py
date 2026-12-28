@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
-from typing import TypeAlias
+from typing import TYPE_CHECKING, TypeAlias
+
+if TYPE_CHECKING:
+    from .type_model import TypeEnvironment
 
 
 @dataclass(slots=True, frozen=True)
@@ -480,6 +483,10 @@ class SourceFile:
     imports: tuple[Import, ...] = ()
     entry_plans: tuple[str, ...] | None = None
     type_definitions: tuple[TypeDefinition, ...] = ()
+    # A rewritten tree must never inherit analysis keyed by old node identities.
+    _environments: Mapping[str, TypeEnvironment] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
 
 def walk(root: object) -> Iterator[tuple[object, int]]:

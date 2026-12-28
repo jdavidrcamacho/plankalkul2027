@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
-import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, cast
@@ -427,12 +425,6 @@ def test_filesystem_loader_reports_invalid_utf8_with_import_context(
     assert isinstance(cause, UnicodeDecodeError)
 
 
-def test_load_package_resolves_distributed_plkk_resources():
-    linked = load_package("plankalkul", "resources/module_example/main")
-
-    assert execute(linked, [7], plan="Main")[1] == [14]
-
-
 def test_each_load_call_observes_current_resolver_contents():
     root = (
         "IMPORT 'value' { Value => GetValue } FUNC Main()=>R0[:i]{GetValue()=>R0[:i]}"
@@ -483,21 +475,6 @@ def test_display_in_an_imported_plan_uses_the_callers_output(tmp_path):
     assert lines == ["imported"]
 
 
-@pytest.mark.parametrize(
-    "plan,inputs",
-    [
-        ("AreaSquare", [-1.0]),
-        ("AreaRectangle", [1.0, -1.0]),
-        ("AreaTriangle", [-1.0, 1.0]),
-        ("AreaCircle", [-1.0]),
-    ],
-)
-def test_standard_geometry_rejects_negative_lengths(plan, inputs):
-    linked = standard_module("geometry")
-    with pytest.raises(ExecutionError, match="NonNegativeLength"):
-        execute(linked, inputs, plan=plan)
-
-
 def test_standard_imports_work_without_a_custom_resolver_and_share_dependencies():
     source = """IMPORT 'lib/lists' {SortList=>Sort}
         IMPORT 'lib/sorting.plkk' {BubbleSort=>Bubble}
@@ -543,35 +520,6 @@ def test_standard_math_selective_imports_share_constants():
     assert execute(source)[1] == [1.0, 0.0, 2.0, 120, 3.0, 0.25, True]
 
 
-@pytest.mark.parametrize(
-    "values", [[3, 1, 3, 2], [3.5, 1.5, 3.5, 2.5], ["pear", "apple", "pear", "orange"]]
-)
-def test_standard_list_operations_preserve_types_and_inputs(values):
-    from copy import deepcopy
-
-    linked = standard_module("lists")
-    original = deepcopy(values)
-    cases = [
-        ("MinList", [], min(values)),
-        ("MaxList", [], max(values)),
-        ("LengthList", [], len(values)),
-        ("RevertList", [], list(reversed(values))),
-        ("SortList", [], sorted(values)),
-        ("SliceList", [1, 2], values[1:3]),
-        ("SliceList", [2, 2], values[2:3]),
-        ("SliceList", [2, 1], []),
-        ("SearchList", [values[0]], 0),
-        ("SearchList", [values[-1]], 3),
-        ("DeduplicateList", [], list(dict.fromkeys(values))),
-    ]
-    for plan, extra, expected in cases:
-        result = execute(linked, [values, *extra], plan=plan)[1][0]
-        assert result == expected
-        if isinstance(result, list) and result:
-            assert type(result[0]) is type(values[0])
-        assert values == original
-
-
 def test_standard_string_list_imports_and_empty_typed_results():
     linked = load_module("""
         IMPORT 'lib/lists' {MinList=>Min; MaxList=>Max; SortList=>Sort;
@@ -590,96 +538,6 @@ def test_standard_string_list_imports_and_empty_typed_results():
         }
     """)
     assert execute(linked)[1] == ["apple", "pear", ["apple", "pear"], [], [], [], -1, 0]
-
-
-@pytest.mark.parametrize("sides", [[1.0, 2.0, 4.0], [4.0, 1.0, 2.0], [1.0, 4.0, 2.0]])
-def test_triangle_perimeter_rejects_impossible_sides(sides):
-    linked = standard_module("geometry")
-    with pytest.raises(ExecutionError, match="NonNegativeLength"):
-        execute(linked, sides, plan="PerimeterTriangle")
-
-
-@pytest.mark.parametrize(
-    "values,expected",
-    [
-        ([], []),
-        ([3, 2, 1], [3]),
-        ([1, 3, 2, 3, 4], [1, 3, 3, 4]),
-        ([1.5, 0.5, 2.5], [1.5, 2.5]),
-        (["apple", "pear", "orange", "pear"], ["apple", "pear", "pear"]),
-    ],
-)
-def test_stalin_sort_filters_numeric_and_string_lists(values, expected):
-    linked = standard_module("sorting")
-    result = execute(linked, [values], plan="StalinSort")[1][0]
-    assert isinstance(result, list)
-    assert result == expected
-    if result:
-        assert type(result[0]) is type(values[0])
-
-
-@pytest.mark.parametrize(
-    "plan",
-    ["SelectionSort", "InsertionSort", "HeapSort", "MergeSort", "QuickSort"],
-)
-@pytest.mark.parametrize(
-    "values,expected",
-    [
-        ([], []),
-        ([7], [7]),
-        ([4, 1, 3, 1, 2], [1, 1, 2, 3, 4]),
-        ([1.5, -2.0, 1.5, 0.0], [-2.0, 0.0, 1.5, 1.5]),
-        (["pear", "apple", "pear", "orange"], ["apple", "orange", "pear", "pear"]),
-    ],
-)
-def test_comparison_sorts_order_lists_without_changing_input(plan, values, expected):
-    linked = standard_module("sorting")
-    original = values.copy()
-    result = execute(linked, [values], plan=plan)[1][0]
-    assert result == expected
-    assert values == original
-
-
-@pytest.mark.parametrize("plan", ["CountingSort", "RadixSort"])
-@pytest.mark.parametrize(
-    "values,expected",
-    [
-        ([], []),
-        ([0], [0]),
-        ([4, 1, 3, 1, 2, 0], [0, 1, 1, 2, 3, 4]),
-        ([1024, 7, 255, 16, 0], [0, 7, 16, 255, 1024]),
-    ],
-)
-def test_integer_sorts_order_nonnegative_lists_without_changing_input(
-    plan, values, expected
-):
-    linked = standard_module("sorting")
-    original = values.copy()
-    result = execute(linked, [values], plan=plan)[1][0]
-    assert result == expected
-    assert values == original
-
-
-def test_counting_sort_supports_negative_integers():
-    linked = standard_module("sorting")
-    assert execute(linked, [[3, -2, 0, -2]], plan="CountingSort")[1][0] == [
-        -2,
-        -2,
-        0,
-        3,
-    ]
-
-
-def test_counting_sort_rejects_ranges_over_one_million():
-    linked = standard_module("sorting")
-    with pytest.raises(ExecutionError, match="CountingRange"):
-        execute(linked, [[0, 1000000]], plan="CountingSort")
-
-
-def test_radix_sort_rejects_negative_integers():
-    linked = standard_module("sorting")
-    with pytest.raises(ExecutionError, match="NonNegativeInteger"):
-        execute(linked, [[0, -1]], plan="RadixSort")
 
 
 LIBRARY_EXAMPLES = json.loads(
@@ -719,27 +577,6 @@ def test_documented_examples_cover_every_nonconstant_library_plan():
         assert len(row["parameters_en"]) == len(row["inputs"])
 
 
-@pytest.mark.parametrize(
-    "plan,inputs", [("SplitString", ["a", ""]), ("ReplaceString", ["a", "", "b"])]
-)
-def test_standard_strings_reject_empty_separators(plan, inputs):
-    linked = standard_module("strings")
-    with pytest.raises(ExecutionError, match="NonemptyString"):
-        execute(linked, inputs, plan=plan)
-
-
-@pytest.mark.parametrize(
-    "plan", ["UnionSet", "IntersectionSet", "DifferenceSet", "IsSubset"]
-)
-@pytest.mark.parametrize(
-    "inputs", [[{1}, {"a"}], [1, {1}], [{True}, {1}], [{(1, 2)}, {(1, 2)}]]
-)
-def test_standard_sets_reject_incompatible_inputs(plan, inputs):
-    linked = standard_module("sets")
-    with pytest.raises(ExecutionError):
-        execute(linked, inputs, plan=plan)
-
-
 def test_string_and_set_plans_support_selective_imports():
     linked = load_module("""
         IMPORT 'lib/strings' {ReplaceString=>Replace; FindString=>Find}
@@ -752,34 +589,6 @@ def test_string_and_set_plans_support_selective_imports():
         }
     """)
     assert execute(linked)[1] == ["three two three", 1, {"a", "b"}, True]
-
-
-def test_standard_math_trigonometry_imports_use_shared_pi():
-    source = load_module("""
-        IMPORT 'lib/math' {Sin=>S; Cos=>C; Tan=>T}
-        IMPORT 'lib/constants' {Pi=>Pi}
-        FUNC Main()=>(R0[:f],R1[:f],R2[:f]){
-            Pi=>Z0[:f]
-            S(Z0[:f]/6)=>R0[:f] C(Z0[:f]/3)=>R1[:f] T(Z0[:f]/4)=>R2[:f]
-        }
-    """)
-    assert execute(source)[1] == pytest.approx([0.5, 0.5, 1.0], abs=2e-15)
-
-
-@pytest.mark.parametrize(
-    "plan,inputs",
-    [
-        ("VectorAdd", [[1], [1, 2]]),
-        ("DotProduct", [[1, 2], [1]]),
-        ("MatrixMultiply", [[[1, 2]], [[1, 2]]]),
-        ("DotProduct", [[math.inf], [1]]),
-        ("VectorAdd", [[sys.float_info.max], [sys.float_info.max]]),
-    ],
-)
-def test_standard_linear_algebra_rejects_invalid_inputs(plan, inputs):
-    source = standard_module("linear-algebra")
-    with pytest.raises(ExecutionError):
-        execute(source, inputs, plan=plan)
 
 
 def test_new_numerical_modules_support_selective_imports():

@@ -36,6 +36,7 @@ def inspect_json(value: object) -> str:
                 **{
                     field.name: convert(getattr(item, field.name))
                     for field in fields(item)
+                    if field.name != "_environments"
                 },
             }
         if isinstance(item, dict):

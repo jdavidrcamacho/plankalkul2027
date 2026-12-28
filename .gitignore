@@ -11,6 +11,7 @@ junit.xml
 editors/vscode/node_modules/
 editors/vscode/*.vsix
 /documentation/api/
+/experiments/
 
 # LaTeX build files (keep PDF, TeX, and Markdown documentation)
 /documentation/*.aux

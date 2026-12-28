@@ -387,7 +387,7 @@ IMPORT 'absent' { P => UseP } FUNC Main()=>(){}""",
         load(missing)
 
     message = str(caught.value)
-    assert str(missing.resolve()) in message
+    assert repr(str(missing.resolve())) in message
     assert "import 'absent' at line 2, column 1" in message
     assert "selected plan(s) P" in message
 
@@ -411,9 +411,9 @@ def test_filesystem_loader_reports_invalid_utf8_with_import_context(
     message = str(caught.value)
     assert "cannot read" in message
     assert "utf-8" in message
-    assert str(paths[-1].resolve()) in message
+    assert repr(str(paths[-1].resolve())) in message
     for index, path in enumerate(paths[:-1]):
-        assert str(path.resolve()) in message
+        assert repr(str(path.resolve())) in message
         assert f"import 'module{index + 1}' at line 2, column 1" in message
     if depth:
         assert "selected plan(s) Main" in message

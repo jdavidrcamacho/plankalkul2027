@@ -27,7 +27,7 @@ The implementation started based on the works of
 Plankalkül 2027 requires Python 3.10 or newer releases. The distribution is named
 `Plankalkul2027`, while the command and Python module are named `plankalkul`.
 
-Once the 1.0 release is available on PyPI, install it with:
+From January 1st 2027 `Plankalkul2027` will be available on PyPI, install it with:
 
 ```console
 python -m pip install plankalkul2027

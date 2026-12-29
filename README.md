@@ -31,6 +31,11 @@ From January 1st 2027 `Plankalkul2027` will be available on PyPI, install it wit
 
 ```console
 python -m pip install plankalkul2027
+```
+
+Once finished you can check if is correctly install by typing in the terminal
+
+```console
 plankalkul --version
 ```
 
@@ -38,7 +43,6 @@ To install from a local checkout, run:
 
 ```console
 python -m pip install .
-plankalkul --version
 ```
 
 For editable development installation, use:
